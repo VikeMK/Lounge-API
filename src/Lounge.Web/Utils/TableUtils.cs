@@ -164,7 +164,7 @@ public static class TableUtils
     public static int[] GetPlaces(int[] scores)
     {
         int[] placements = new int[scores.Length];
-        var sortedTotals = scores
+        IOrderedEnumerable<(int Score, int Index)> sortedTotals = scores
             .Select((score, index) => (Score: score, Index: index))
             .OrderByDescending(t => t.Score);
 
@@ -220,14 +220,14 @@ public static class TableUtils
         int rank = 1;
         int prevTotalScore = 0;
         int prevRank = 1;
-        foreach (var team in table.Scores
+        foreach (IGrouping<int, TableScore>? team in table.Scores
             .GroupBy(s => s.Team)
             .OrderByDescending(t => t.Sum(t => t.Score)))
         {
             int totalScore = team.Sum(t => t.Score);
 
             var scores = new List<TableDetailsViewModel.TableScore>();
-            foreach (var score in team)
+            foreach (TableScore? score in team)
             {
                 scores.Add(new TableDetailsViewModel.TableScore(
                     score.Score,
@@ -253,7 +253,7 @@ public static class TableUtils
         return new TableDetailsViewModel(
             id: table.Id,
             game: table.Game,
-            season: table.Season, 
+            season: table.Season,
             createdOn: table.CreatedOn,
             verifiedOn: table.VerifiedOn,
             deletedOn: table.DeletedOn,

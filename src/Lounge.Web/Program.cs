@@ -10,11 +10,11 @@ public class Program
 {
     public static async Task Main(string[] args)
     {
-        var host = CreateHostBuilder(args).Build();
+        IHost host = CreateHostBuilder(args).Build();
 
-        using var scope = host.Services.CreateScope();
+        using IServiceScope scope = host.Services.CreateScope();
         await SeedData.InitializeAsync(scope.ServiceProvider);
-        
+
         host.Run();
     }
 

@@ -24,11 +24,11 @@ public class RecordsPageModel : PageModel
     public int Season { get; set; }
     public required IReadOnlyList<int> ValidSeasons { get; set; }
     public required RecordsCache.SeasonRecords Records { get; set; }
-    
+
     public IActionResult OnGet(string game, int? season = null, int? p = null)
     {
         // Parse the game from route parameter
-        if (!Enum.TryParse<RegistrationGameMode>(game, ignoreCase: true, out var parsedGame))
+        if (!Enum.TryParse<RegistrationGameMode>(game, ignoreCase: true, out RegistrationGameMode parsedGame))
             return NotFound();
 
         ValidSeasons = parsedGame == RegistrationGameMode.mk8dx
@@ -42,7 +42,7 @@ public class RecordsPageModel : PageModel
         if (!ModelState.IsValid)
             return RedirectToPage("Records", new { game });
 
-        var gameMode = parsedGame switch
+        GameMode gameMode = parsedGame switch
         {
             RegistrationGameMode.mkworld => season switch
             {

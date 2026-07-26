@@ -1,4 +1,5 @@
 using Lounge.Web.Data.Entities;
+using Lounge.Web.Data.Entities.ChangeTracking;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -47,17 +48,17 @@ public class DbChangeTrackingBackgroundService : BackgroundService
     {
         try
         {
-            using var scope = _services.CreateScope();
-            var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var changeTracker = scope.ServiceProvider.GetRequiredService<IChangeTracker>();
+            using IServiceScope scope = _services.CreateScope();
+            ApplicationDbContext context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            IChangeTracker changeTracker = scope.ServiceProvider.GetRequiredService<IChangeTracker>();
             var synchronizationVersion = await changeTracker.GetCurrentSynchronizationVersionAsync();
 
-            var bonuses = await context.Bonuses.AsNoTracking().ToListAsync();
-            var penalties = await context.Penalties.AsNoTracking().ToListAsync();
-            var placements = await context.Placements.AsNoTracking().ToListAsync();
-            var players = await context.Players.AsNoTracking().ToListAsync();
-            var playerGameRegistrations = await context.PlayerGameRegistrations.AsNoTracking().ToListAsync();
-            var playerSeasonData = await context.PlayerSeasonData.AsNoTracking().ToListAsync();
+            List<Bonus> bonuses = await context.Bonuses.AsNoTracking().ToListAsync();
+            List<Penalty> penalties = await context.Penalties.AsNoTracking().ToListAsync();
+            List<Placement> placements = await context.Placements.AsNoTracking().ToListAsync();
+            List<Player> players = await context.Players.AsNoTracking().ToListAsync();
+            List<PlayerGameRegistration> playerGameRegistrations = await context.PlayerGameRegistrations.AsNoTracking().ToListAsync();
+            List<PlayerSeasonData> playerSeasonData = await context.PlayerSeasonData.AsNoTracking().ToListAsync();
 
             var tables = new List<Table>();
             var maxTableId = (await context.Tables.AnyAsync())
@@ -77,7 +78,7 @@ public class DbChangeTrackingBackgroundService : BackgroundService
                 await Task.Delay(10);
             }
 
-            var nameChanges = await context.NameChanges.AsNoTracking().ToListAsync();
+            List<NameChange> nameChanges = await context.NameChanges.AsNoTracking().ToListAsync();
 
             _changeTrackingSubscriber.Initialize(bonuses, penalties, placements, players, playerGameRegistrations, playerSeasonData, tables, tableScores, nameChanges);
 
@@ -95,8 +96,8 @@ public class DbChangeTrackingBackgroundService : BackgroundService
         long synchronizationVersion;
         try
         {
-            using var scope = _services.CreateScope();
-            var changeTracker = scope.ServiceProvider.GetRequiredService<IChangeTracker>();
+            using IServiceScope scope = _services.CreateScope();
+            IChangeTracker changeTracker = scope.ServiceProvider.GetRequiredService<IChangeTracker>();
 
             synchronizationVersion = await changeTracker.GetCurrentSynchronizationVersionAsync();
             if (synchronizationVersion == lastSynchronizationVersion)
@@ -110,18 +111,18 @@ public class DbChangeTrackingBackgroundService : BackgroundService
 
         try
         {
-            using var scope = _services.CreateScope();
-            var changeTracker = scope.ServiceProvider.GetRequiredService<IChangeTracker>();
+            using IServiceScope scope = _services.CreateScope();
+            IChangeTracker changeTracker = scope.ServiceProvider.GetRequiredService<IChangeTracker>();
 
-            var bonuses = await changeTracker.GetBonusChangesAsync(lastSynchronizationVersion);
-            var penalties = await changeTracker.GetPenaltyChangesAsync(lastSynchronizationVersion);
-            var placements = await changeTracker.GetPlacementChangesAsync(lastSynchronizationVersion);
-            var players = await changeTracker.GetPlayerChangesAsync(lastSynchronizationVersion);
-            var playerGameRegistrations = await changeTracker.GetPlayerGameRegistrationChangesAsync(lastSynchronizationVersion - 100);
-            var playerSeasonData = await changeTracker.GetPlayerSeasonDataChangesAsync(lastSynchronizationVersion);
-            var tables = await changeTracker.GetTableChangesAsync(lastSynchronizationVersion);
-            var tableScores = await changeTracker.GetTableScoreChangesAsync(lastSynchronizationVersion);
-            var nameChanges = await changeTracker.GetNameChangeChangesAsync(lastSynchronizationVersion);
+            List<BonusChange> bonuses = await changeTracker.GetBonusChangesAsync(lastSynchronizationVersion);
+            List<PenaltyChange> penalties = await changeTracker.GetPenaltyChangesAsync(lastSynchronizationVersion);
+            List<PlacementChange> placements = await changeTracker.GetPlacementChangesAsync(lastSynchronizationVersion);
+            List<PlayerChange> players = await changeTracker.GetPlayerChangesAsync(lastSynchronizationVersion);
+            List<PlayerGameRegistrationChange> playerGameRegistrations = await changeTracker.GetPlayerGameRegistrationChangesAsync(lastSynchronizationVersion - 100);
+            List<PlayerSeasonDataChange> playerSeasonData = await changeTracker.GetPlayerSeasonDataChangesAsync(lastSynchronizationVersion);
+            List<TableChange> tables = await changeTracker.GetTableChangesAsync(lastSynchronizationVersion);
+            List<TableScoreChange> tableScores = await changeTracker.GetTableScoreChangesAsync(lastSynchronizationVersion);
+            List<NameChangeChange> nameChanges = await changeTracker.GetNameChangeChangesAsync(lastSynchronizationVersion);
 
             if (bonuses.Count != 0 || penalties.Count != 0 || placements.Count != 0 || players.Count != 0 || playerSeasonData.Count != 0 || tables.Count != 0 || tableScores.Count != 0)
                 _changeTrackingSubscriber.HandleChanges(bonuses, penalties, placements, players, playerGameRegistrations, playerSeasonData, tables, tableScores, nameChanges);

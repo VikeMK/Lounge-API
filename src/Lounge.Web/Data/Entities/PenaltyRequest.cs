@@ -9,7 +9,7 @@ public class PenaltyRequest
     public Table Table { get; set; } = default!;
     public int NumberOfRaces { get; set; }
 
-    public int? ReporterId {  get; set; }
+    public int? ReporterId { get; set; }
     public Player? Reporter { get; set; } = default!;
 
     public int PlayerId { get; set; }

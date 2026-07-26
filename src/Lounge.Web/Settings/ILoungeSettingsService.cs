@@ -99,7 +99,7 @@ public interface ILoungeSettingsService
             }
         }
 
-        var validSeasons = ValidSeasons[game];
+        IReadOnlyList<int> validSeasons = ValidSeasons[game];
         if (!validSeasons.Contains(season.Value))
         {
             error = $"Invalid season {season} for game {game}";

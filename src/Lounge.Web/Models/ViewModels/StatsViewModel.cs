@@ -43,7 +43,7 @@ public class StatsViewModel
 
         public int Mmr { get; init; }
     }
-    
+
     public required Activity ActivityData { get; init; }
 
     public class Activity

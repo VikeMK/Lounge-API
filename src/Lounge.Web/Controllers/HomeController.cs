@@ -1,4 +1,5 @@
 using Lounge.Web.Data;
+using Lounge.Web.Data.Entities;
 using Lounge.Web.Storage;
 using Lounge.Web.Utils;
 using Microsoft.AspNetCore.Authorization;
@@ -7,6 +8,7 @@ using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -29,14 +31,14 @@ public class HomeController : Controller
     [Route("TableImage/{id}.png")]
     public async Task<IActionResult> TableImage(int id)
     {
-        var table = await _context.Tables.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id);
+        Table? table = await _context.Tables.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id);
 
         if (table is null)
             return NotFound();
 
         try
         {
-            var stream = await _tableImageService.DownloadTableImageAsync(id);
+            Stream? stream = await _tableImageService.DownloadTableImageAsync(id);
             if (stream is not null)
             {
                 return File(stream, "image/png");

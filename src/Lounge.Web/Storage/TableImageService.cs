@@ -47,7 +47,7 @@ public class TableImageService : ITableImageService
     private async Task<BlobClient> GetBlobClientAsync(int tableId, CancellationToken cancellationToken = default)
     {
         var blobServiceClient = new BlobServiceClient(this._azureStorageConnectionString);
-        var blobContainerClient = blobServiceClient.GetBlobContainerClient(TableImageContainer);
+        BlobContainerClient blobContainerClient = blobServiceClient.GetBlobContainerClient(TableImageContainer);
 
         await blobContainerClient.CreateIfNotExistsAsync(PublicAccessType.Blob, cancellationToken: cancellationToken);
         return blobContainerClient.GetBlobClient($"{tableId}.png");

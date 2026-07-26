@@ -15,6 +15,7 @@ using Lounge.Web.Data.ChangeTracking;
 using Lounge.Web.Models.Enums;
 using Lounge.Web.MkcRegistry;
 using System.Diagnostics;
+using Lounge.Web.MkcRegistry.Contracts;
 
 namespace Lounge.Web.Controllers;
 
@@ -78,7 +79,7 @@ public class PlayersController : ControllerBase
         if (player is null)
             return NotFound();
 
-        var seasonData = player.SeasonData.FirstOrDefault(s => s.Season == season && s.Game == game);
+        PlayerSeasonData? seasonData = player.SeasonData.FirstOrDefault(s => s.Season == season && s.Game == game);
 
         return new PlayerGameViewModel(player, game, season.Value, seasonData);
     }
@@ -151,7 +152,7 @@ public class PlayersController : ControllerBase
             return NotFound();
         }
 
-        var vm = _playerDetailsViewModelService.GetPlayerDetails(playerId.Value, game, season.Value);
+        PlayerDetailsViewModel? vm = _playerDetailsViewModelService.GetPlayerDetails(playerId.Value, game, season.Value);
         if (vm is null)
             return NotFound();
 
@@ -161,7 +162,7 @@ public class PlayersController : ControllerBase
 
     [HttpGet("list")]
     [AllowAnonymous]
-    public ActionResult<PlayerListViewModel> Players(int? minMmr, int? maxMmr, GameMode game = GameMode.mk8dx, int? season=null)
+    public ActionResult<PlayerListViewModel> Players(int? minMmr, int? maxMmr, GameMode game = GameMode.mk8dx, int? season = null)
     {
         if (!_loungeSettingsService.ValidateGameAndSeason(ref game, ref season, out var error, allowMkWorldFallback: false))
             return BadRequest(error);
@@ -211,11 +212,11 @@ public class PlayersController : ControllerBase
         if (pageSize == 0)
             pageSize = 50;
 
-        var playerStatsEnumerable = _playerStatCache.GetAllStats(game, season.Value, sortBy).AsEnumerable();
+        IEnumerable<PlayerLeaderboardData> playerStatsEnumerable = _playerStatCache.GetAllStats(game, season.Value, sortBy).AsEnumerable();
         if (search != null)
         {
             int? playerId = null;
-            var registrations = _dbCache.PlayerGameRegistrations[game.GetRegistrationGameMode()];
+            Dictionary<int, PlayerGameRegistration> registrations = _dbCache.PlayerGameRegistrations[game.GetRegistrationGameMode()];
             if (search.StartsWith("mkc=", StringComparison.OrdinalIgnoreCase))
             {
                 if (int.TryParse(search[4..], out var mkcId))
@@ -241,7 +242,7 @@ public class PlayersController : ControllerBase
                 var normalized = PlayerUtils.NormalizeName(search);
                 playerStatsEnumerable = playerStatsEnumerable.Where(p => PlayerUtils.NormalizeName(p.Name).Contains(normalized));
             }
-            else if (_playerStatCache.TryGetPlayerStatsById(playerId.Value, game, season.Value, out var playerStats))
+            else if (_playerStatCache.TryGetPlayerStatsById(playerId.Value, game, season.Value, out PlayerLeaderboardData? playerStats))
             {
                 playerStatsEnumerable = [playerStats];
             }
@@ -277,7 +278,7 @@ public class PlayersController : ControllerBase
 
         int playerCount = 0;
         var data = new List<LeaderboardViewModel.Player>(pageSize);
-        foreach (var player in playerStatsEnumerable)
+        foreach (PlayerLeaderboardData? player in playerStatsEnumerable)
         {
             if (playerCount >= skip && playerCount < skip + pageSize)
             {
@@ -321,7 +322,7 @@ public class PlayersController : ControllerBase
     [HttpGet("listPendingNameChanges")]
     public async Task<ActionResult<NameChangeListViewModel>> GetAllPendingNameChanges()
     {
-        var nameChanges = await _context.Players
+        List<NameChangeListViewModel.Player> nameChanges = await _context.Players
             .Where(p => p.NameChangeRequestedOn != null)
             .Select(p => new NameChangeListViewModel.Player(p.Id, p.DiscordId, p.Name, p.PendingName!, p.NameChangeRequestedOn!.Value, p.NameChangeRequestMessageId))
             .ToListAsync();
@@ -426,7 +427,7 @@ public class PlayersController : ControllerBase
                 Count = tierCount
             });
 
-            foreach (var (key, value) in countryData)
+            foreach ((string? key, StatsViewModel.Country? value) in countryData)
             {
                 countryData[key].TotalAverageMmr = value.TotalAverageMmr / value.PlayerTotal;
                 var topDivisor = value.PlayerTotal < 6 ? value.PlayerTotal : 6;
@@ -434,8 +435,8 @@ public class PlayersController : ControllerBase
             }
 
             int mid = players.Count / 2;
-            median = players.Count % 2 != 0 
-                ? players[mid].Mmr ?? 0 
+            median = players.Count % 2 != 0
+                ? players[mid].Mmr ?? 0
                 : ((players[mid].Mmr ?? 0) + (players[mid - 1].Mmr ?? 0)) / 2;
 
             AverageMmr = mmrTotal / players.Count;
@@ -451,7 +452,7 @@ public class PlayersController : ControllerBase
             ))
             .ToList();
 
-        foreach (var table in tables)
+        foreach (StatsTableViewModel.Table? table in tables)
         {
             mogiTotal++;
             if (table.Tier != "SQ")
@@ -501,10 +502,10 @@ public class PlayersController : ControllerBase
     [HttpPost("create")]
     public async Task<ActionResult<PlayerViewModel>> Create(string name, int mkcId, int? mmr, GameMode? game = GameMode.mk8dx, string? discordId = null)
     {
-        var registryData = await _mkcRegistryApi.GetPlayerRegistryDataAsync(mkcId);
+        MkcRegistryData registryData = await _mkcRegistryApi.GetPlayerRegistryDataAsync(mkcId);
         var normalizedName = PlayerUtils.NormalizeName(name);
 
-        var time = DateTime.UtcNow;
+        DateTime time = DateTime.UtcNow;
         Player player = new()
         {
             Name = name,
@@ -556,23 +557,23 @@ public class PlayersController : ControllerBase
             throw;
         }
 
-        var vm = seasonData == null ? new PlayerViewModel(player) : new PlayerGameViewModel(player, seasonData.Game, seasonData.Season, seasonData);
+        PlayerViewModel vm = seasonData == null ? new PlayerViewModel(player) : new PlayerGameViewModel(player, seasonData.Game, seasonData.Season, seasonData);
         return CreatedAtAction(nameof(GetPlayer), new { name = player.Name }, vm);
     }
 
     [HttpPost("register")]
     public async Task<ActionResult<PlayerViewModel>> Register(string name, GameMode game = GameMode.mk8dx, int? mmr = null)
     {
-        var player = await GetPlayerByNameAsync(name);
+        Player? player = await GetPlayerByNameAsync(name);
         if (player is null)
             return NotFound();
 
-        var registrationGameMode = game.GetRegistrationGameMode();
+        RegistrationGameMode registrationGameMode = game.GetRegistrationGameMode();
 
         if (player.GameRegistrations.Any(r => r.Game == registrationGameMode))
             return BadRequest("Player is already registered for this game.");
 
-        var time = DateTime.UtcNow;
+        DateTime time = DateTime.UtcNow;
         _context.PlayerGameRegistrations.Add(new PlayerGameRegistration
         {
             PlayerId = player.Id,
@@ -595,21 +596,21 @@ public class PlayersController : ControllerBase
 
         await _context.SaveChangesAsync();
 
-        var vm = seasonData == null ? new PlayerViewModel(player) : new PlayerGameViewModel(player, seasonData.Game, seasonData.Season, seasonData);
+        PlayerViewModel vm = seasonData == null ? new PlayerViewModel(player) : new PlayerGameViewModel(player, seasonData.Game, seasonData.Season, seasonData);
         return CreatedAtAction(nameof(Placement), new { name = player.Name }, vm);
     }
 
     [HttpPost("placement")]
-    public async Task<ActionResult<PlayerGameViewModel>> Placement(string name, int mmr, GameMode game = GameMode.mk8dx, bool force=false)
+    public async Task<ActionResult<PlayerGameViewModel>> Placement(string name, int mmr, GameMode game = GameMode.mk8dx, bool force = false)
     {
-        var player = await GetGamePlayerByNameAsync(name, game);
+        Player? player = await GetGamePlayerByNameAsync(name, game);
         if (player is null)
             return NotFound();
 
         if (!_loungeSettingsService.ValidateCurrentGame(ref game, out var currentSeason, out var error, allowMkWorldFallback: false))
             return BadRequest(error);
 
-        var seasonData = player.SeasonData.FirstOrDefault(s => s.Season == currentSeason.Value && s.Game == game);
+        PlayerSeasonData? seasonData = player.SeasonData.FirstOrDefault(s => s.Season == currentSeason.Value && s.Game == game);
 
         if (seasonData is not null && !force)
         {
@@ -645,7 +646,7 @@ public class PlayersController : ControllerBase
     [HttpPost("update/name")]
     public async Task<IActionResult> ChangeName(string name, string newName)
     {
-        var player = await GetPlayerByNameAsync(name);
+        Player? player = await GetPlayerByNameAsync(name);
         if (player is null)
             return NotFound();
 
@@ -678,14 +679,14 @@ public class PlayersController : ControllerBase
     [HttpPost("update/mkcId")]
     public async Task<IActionResult> ChangeMkcId(string name, int newMkcId)
     {
-        var player = await GetPlayerByNameAsync(name);
+        Player? player = await GetPlayerByNameAsync(name);
         if (player is null)
             return NotFound();
 
         player.MKCId = newMkcId;
         player.RegistryId = newMkcId;
 
-        var registryData = await _mkcRegistryApi.GetPlayerRegistryDataAsync(newMkcId);
+        MkcRegistryData registryData = await _mkcRegistryApi.GetPlayerRegistryDataAsync(newMkcId);
         player.CountryCode = registryData.CountryCode;
         player.SwitchFc = registryData.SwitchFc;
 
@@ -708,7 +709,7 @@ public class PlayersController : ControllerBase
     [HttpPost("update/discordId")]
     public async Task<IActionResult> ChangeDiscordId(string name, string newDiscordId)
     {
-        var player = await GetPlayerByNameAsync(name);
+        Player? player = await GetPlayerByNameAsync(name);
         if (player is null)
             return NotFound();
 
@@ -722,7 +723,7 @@ public class PlayersController : ControllerBase
     [HttpPost("hide")]
     public async Task<IActionResult> Hide(string name)
     {
-        var player = await GetPlayerByNameAsync(name);
+        Player? player = await GetPlayerByNameAsync(name);
         if (player is null)
             return NotFound();
 
@@ -736,7 +737,7 @@ public class PlayersController : ControllerBase
     [HttpPost("unhide")]
     public async Task<IActionResult> Unhide(string name)
     {
-        var player = await GetPlayerByNameAsync(name);
+        Player? player = await GetPlayerByNameAsync(name);
         if (player is null)
             return NotFound();
 
@@ -750,14 +751,14 @@ public class PlayersController : ControllerBase
     [HttpPost("refreshRegistryData")]
     public async Task<IActionResult> RefreshRegistryData(string name)
     {
-        var player = await GetPlayerByNameAsync(name);
+        Player? player = await GetPlayerByNameAsync(name);
         if (player is null)
             return NotFound();
 
         var registryId = player.RegistryId;
         if (registryId != null)
         {
-            var registryData = await _mkcRegistryApi.GetPlayerRegistryDataAsync(registryId.Value);
+            MkcRegistryData registryData = await _mkcRegistryApi.GetPlayerRegistryDataAsync(registryId.Value);
             player.CountryCode = registryData.CountryCode;
             player.SwitchFc = registryData.SwitchFc;
         }
@@ -775,17 +776,17 @@ public class PlayersController : ControllerBase
     [HttpPost("requestNameChange")]
     public async Task<ActionResult<NameChangeListViewModel.Player>> RequestNameChange(string name, string newName)
     {
-        var player = await GetPlayerByNameAsync(name);
+        Player? player = await GetPlayerByNameAsync(name);
         if (player is null)
             return NotFound();
 
         if (await GetPlayerByNameAsync(newName) is not null)
             return BadRequest("Player with that name is already taken");
 
-        var timeNow = DateTime.UtcNow;
-        foreach (var nameChange in player.NameHistory)
+        DateTime timeNow = DateTime.UtcNow;
+        foreach (NameChange nameChange in player.NameHistory)
         {
-            var timeSinceNameChange = timeNow - nameChange.ChangedOn;
+            TimeSpan timeSinceNameChange = timeNow - nameChange.ChangedOn;
             if (timeSinceNameChange < TimeSpan.FromDays(60))
                 return BadRequest($"Player last changed their name less than 60 days ago.");
         }
@@ -800,7 +801,7 @@ public class PlayersController : ControllerBase
     [HttpPost("setNameChangeMessageId")]
     public async Task<IActionResult> SetNameChangeMessageId(string name, string messageId)
     {
-        var player = await GetPlayerByNameAsync(name);
+        Player? player = await GetPlayerByNameAsync(name);
         if (player is null)
             return NotFound();
 
@@ -816,11 +817,11 @@ public class PlayersController : ControllerBase
     [HttpPost("acceptNameChange")]
     public async Task<ActionResult<NameChangeListViewModel.Player>> AcceptNameChange(string name)
     {
-        var player = await GetPlayerByNameAsync(name);
+        Player? player = await GetPlayerByNameAsync(name);
         if (player is null)
             return NotFound();
 
-        var nameChangeRequestOn = player.NameChangeRequestedOn;
+        DateTime? nameChangeRequestOn = player.NameChangeRequestedOn;
         if (nameChangeRequestOn is null)
             return BadRequest("Player has no pending name change");
 
@@ -829,10 +830,10 @@ public class PlayersController : ControllerBase
         if (await GetPlayerByNameAsync(newName) is not null)
             return BadRequest("Player with that name is already taken");
 
-        var timeNow = DateTime.UtcNow;
-        foreach (var nameChange in player.NameHistory)
+        DateTime timeNow = DateTime.UtcNow;
+        foreach (NameChange nameChange in player.NameHistory)
         {
-            var timeSinceNameChange = timeNow - nameChange.ChangedOn;
+            TimeSpan timeSinceNameChange = timeNow - nameChange.ChangedOn;
             if (timeSinceNameChange < TimeSpan.FromDays(60))
                 return BadRequest($"Player last changed their name less than 60 days ago.");
         }
@@ -862,11 +863,11 @@ public class PlayersController : ControllerBase
     [HttpPost("rejectNameChange")]
     public async Task<ActionResult<NameChangeListViewModel.Player>> RejectNameChange(string name)
     {
-        var player = await GetPlayerByNameAsync(name);
+        Player? player = await GetPlayerByNameAsync(name);
         if (player is null)
             return NotFound();
 
-        var nameChangeRequestedOn = player.NameChangeRequestedOn;
+        DateTime? nameChangeRequestedOn = player.NameChangeRequestedOn;
         if (nameChangeRequestedOn is null)
             return BadRequest("Player has no pending name change");
 
@@ -896,7 +897,7 @@ public class PlayersController : ControllerBase
         bonuses = bonuses.Where(b => b.DeletedOn is null).ToList();
         penalties = penalties.Where(p => p.DeletedOn is null).ToList();
 
-        foreach (var table in tables)
+        foreach (Table? table in tables)
         {
             if (table.VerifiedOn != null)
             {
@@ -908,7 +909,7 @@ public class PlayersController : ControllerBase
             }
         }
 
-        foreach (var bonus in bonuses)
+        foreach (Bonus? bonus in bonuses)
         {
             events.Add((bonus.AwardedOn, SimulationEventType.BonusCreate, bonus.Id));
             if (bonus.DeletedOn != null)
@@ -917,7 +918,7 @@ public class PlayersController : ControllerBase
             }
         }
 
-        foreach (var penalty in penalties)
+        foreach (Penalty? penalty in penalties)
         {
             events.Add((penalty.AwardedOn, SimulationEventType.PenaltyCreate, penalty.Id));
             if (penalty.DeletedOn != null)
@@ -927,13 +928,13 @@ public class PlayersController : ControllerBase
         }
 
         var placementsFromPreseason = new Dictionary<int, int>();
-        var preseasonData = _dbCache.PlayerSeasonData[(GameMode.mkworld, 0)];
+        Dictionary<int, PlayerSeasonData> preseasonData = _dbCache.PlayerSeasonData[(GameMode.mkworld, 0)];
 
-        foreach (var placement in placements)
+        foreach (Placement? placement in placements)
         {
             events.Add((placement.AwardedOn, SimulationEventType.PlacementCreate, placement.Id));
 
-            if (preseasonData.TryGetValue(placement.PlayerId, out var placementMmr))
+            if (preseasonData.TryGetValue(placement.PlayerId, out PlayerSeasonData? placementMmr))
                 placementsFromPreseason[placement.PlayerId] = placementMmr.Mmr;
         }
 
@@ -953,14 +954,14 @@ public class PlayersController : ControllerBase
         var penaltyMmrChanges = new Dictionary<int, (bool Is12P, int PlayerId, int PrevMmr, int NewMmr)>();
 
         var tableDatesByPlayer = new Dictionary<int, List<(DateTime, bool Is12P)>>();
-        foreach (var table in tables)
+        foreach (Table? table in tables)
         {
-            var scores = _dbCache.TableScores[table.Id].Values;
+            Dictionary<int, TableScore>.ValueCollection scores = _dbCache.TableScores[table.Id].Values;
             Debug.Assert(scores.Count is 12 or 24);
             var is12P = scores.Count == 12;
-            foreach (var score in scores)
+            foreach (TableScore score in scores)
             {
-                if (!tableDatesByPlayer.TryGetValue(score.PlayerId, out var dateList))
+                if (!tableDatesByPlayer.TryGetValue(score.PlayerId, out List<(DateTime, bool Is12P)>? dateList))
                 {
                     dateList = [];
                     tableDatesByPlayer[score.PlayerId] = dateList;
@@ -970,7 +971,7 @@ public class PlayersController : ControllerBase
 
                 if (table.VerifiedOn != null && table.DeletedOn == null)
                 {
-                    var countsDict = is12P ? counts12p : counts24p;
+                    Dictionary<int, int> countsDict = is12P ? counts12p : counts24p;
                     if (!countsDict.ContainsKey(score.PlayerId))
                         countsDict[score.PlayerId] = 0;
                     countsDict[score.PlayerId]++;
@@ -979,29 +980,29 @@ public class PlayersController : ControllerBase
         }
 
         // sort all date lists
-        foreach (var dateList in tableDatesByPlayer.Values)
+        foreach (List<(DateTime, bool Is12P)> dateList in tableDatesByPlayer.Values)
         {
             dateList.Sort();
         }
 
         var placedWithNoEvents = new Dictionary<int, int>();
 
-        foreach (var evt in events)
+        foreach ((DateTime Time, SimulationEventType Type, int EntityId) evt in events)
         {
             switch (evt.Type)
             {
                 case SimulationEventType.TableVerify:
                     {
-                        var table = _dbCache.Tables[evt.EntityId];
-                        var scores = _dbCache.TableScores[table.Id].Values;
+                        Table table = _dbCache.Tables[evt.EntityId];
+                        Dictionary<int, TableScore>.ValueCollection scores = _dbCache.TableScores[table.Id].Values;
                         var is12P = scores.Count == 12;
-                        var mmrDict = is12P ? mmrs12P : mmrs24P;
+                        Dictionary<int, int> mmrDict = is12P ? mmrs12P : mmrs24P;
 
                         var numTeams = table.NumTeams;
 
                         var roomMmrs = new Dictionary<int, int>();
                         var missingMmrs = new List<int>();
-                        foreach (var score in scores)
+                        foreach (TableScore score in scores)
                         {
                             if (mmrDict.TryGetValue(score.PlayerId, out var playerMmr))
                             {
@@ -1019,8 +1020,8 @@ public class PlayersController : ControllerBase
                             var roomAverage = roomMmrs.Values.Average();
                             foreach (var playerId in missingMmrs)
                             {
-                                roomMmrs[playerId] = placementsFromPreseason.TryGetValue(playerId, out var placementMmr) 
-                                    ? placementMmr 
+                                roomMmrs[playerId] = placementsFromPreseason.TryGetValue(playerId, out var placementMmr)
+                                    ? placementMmr
                                     : (int)Math.Round(roomAverage);
                             }
                         }
@@ -1034,9 +1035,9 @@ public class PlayersController : ControllerBase
                                 .ToArray();
                         }
 
-                        var mmrDeltas = TableUtils.GetMMRDeltas(scoresGrouped);
+                        Dictionary<string, int> mmrDeltas = TableUtils.GetMMRDeltas(scoresGrouped);
                         var mmrChanges = new List<(int PlayerId, int PrevMmr, int NewMmr)>();
-                        foreach (var score in scores)
+                        foreach (TableScore score in scores)
                         {
                             var playerId = score.PlayerId;
                             var delta = mmrDeltas[playerId.ToString()];
@@ -1061,9 +1062,9 @@ public class PlayersController : ControllerBase
                 case SimulationEventType.TableRevert:
                     {
                         Debug.Assert(false);
-                        var changes = tableMmrChanges[evt.EntityId];
-                        var mmrDict = changes.Count == 12 ? mmrs12P : mmrs24P;
-                        foreach (var (playerId, prevMmr, newMmr) in changes)
+                        List<(int PlayerId, int PrevMmr, int NewMmr)> changes = tableMmrChanges[evt.EntityId];
+                        Dictionary<int, int> mmrDict = changes.Count == 12 ? mmrs12P : mmrs24P;
+                        foreach ((int playerId, int prevMmr, int newMmr) in changes)
                         {
                             var diff = newMmr - prevMmr;
                             var revertedMmr = Math.Max(mmrDict[playerId] - diff, 0);
@@ -1073,11 +1074,11 @@ public class PlayersController : ControllerBase
                     }
                 case SimulationEventType.BonusCreate:
                     {
-                        var bonus = _dbCache.Bonuses[evt.EntityId];
+                        Bonus bonus = _dbCache.Bonuses[evt.EntityId];
                         var is12P = NearestIs12P(bonus.PlayerId, evt.Time, beforeOnly: true);
                         Debug.Assert(is12P is not null);
 
-                        var mmrDict = is12P.Value ? mmrs12P : mmrs24P;
+                        Dictionary<int, int> mmrDict = is12P.Value ? mmrs12P : mmrs24P;
                         var prevMmr = mmrDict[bonus.PlayerId];
                         var amount = bonus.NewMmr - bonus.PrevMmr;
                         var newMmr = prevMmr + amount;
@@ -1090,8 +1091,8 @@ public class PlayersController : ControllerBase
                 case SimulationEventType.BonusDelete:
                     {
                         Debug.Assert(false);
-                        var (is12P, playerId, prevMmr, newMmr) = bonusMmrChanges[evt.EntityId];
-                        var mmrDict = is12P ? mmrs12P : mmrs24P;
+                        (bool is12P, int playerId, int prevMmr, int newMmr) = bonusMmrChanges[evt.EntityId];
+                        Dictionary<int, int> mmrDict = is12P ? mmrs12P : mmrs24P;
                         var diff = newMmr - prevMmr;
                         var revertedMmr = Math.Max(mmrDict[playerId] - diff, 0);
                         mmrDict[playerId] = revertedMmr;
@@ -1099,7 +1100,7 @@ public class PlayersController : ControllerBase
                     }
                 case SimulationEventType.PenaltyCreate:
                     {
-                        var penalty = _dbCache.Penalties[evt.EntityId];
+                        Penalty penalty = _dbCache.Penalties[evt.EntityId];
                         var is12P = NearestIs12P(penalty.PlayerId, evt.Time, beforeOnly: true);
                         if (is12P is null)
                         {
@@ -1107,7 +1108,7 @@ public class PlayersController : ControllerBase
                             break;
                         }
 
-                        var mmrDict = is12P.Value ? mmrs12P : mmrs24P;
+                        Dictionary<int, int> mmrDict = is12P.Value ? mmrs12P : mmrs24P;
                         if (!mmrDict.TryGetValue(penalty.PlayerId, out var prevMmr))
                         {
                             prevMmr = penalty.PrevMmr;
@@ -1124,8 +1125,8 @@ public class PlayersController : ControllerBase
                 case SimulationEventType.PenaltyDelete:
                     {
                         Debug.Assert(false);
-                        var (is12P, playerId, prevMmr, newMmr) = penaltyMmrChanges[evt.EntityId];
-                        var mmrDict = is12P ? mmrs12P : mmrs24P;
+                        (bool is12P, int playerId, int prevMmr, int newMmr) = penaltyMmrChanges[evt.EntityId];
+                        Dictionary<int, int> mmrDict = is12P ? mmrs12P : mmrs24P;
                         var diff = newMmr - prevMmr;
                         if (diff == 0)
                             break;
@@ -1137,7 +1138,7 @@ public class PlayersController : ControllerBase
                     }
                 case SimulationEventType.PlacementCreate:
                     {
-                        var placement = _dbCache.Placements[evt.EntityId];
+                        Placement placement = _dbCache.Placements[evt.EntityId];
                         if (placement.PrevMmr is null)
                         {
                             var is12P = NearestIs12P(placement.PlayerId, evt.Time, beforeOnly: false);
@@ -1147,7 +1148,7 @@ public class PlayersController : ControllerBase
                                 break;
                             }
 
-                            var mmrDict = is12P.Value ? mmrs12P : mmrs24P;
+                            Dictionary<int, int> mmrDict = is12P.Value ? mmrs12P : mmrs24P;
                             Debug.Assert(!mmrDict.ContainsKey(placement.PlayerId));
                             mmrDict[placement.PlayerId] = placement.Mmr;
                         }
@@ -1175,7 +1176,7 @@ public class PlayersController : ControllerBase
                 var mmr = kvp.Value;
                 return new MkWorldSimulationViewModel.PlayerWithNoTableData(pId, name, mmr);
             }).ToList(),
-            Mmrs12P = mmrs12P.Select(kvp => 
+            Mmrs12P = mmrs12P.Select(kvp =>
             {
                 var pId = kvp.Key;
                 var name = playerNames[pId];
@@ -1193,7 +1194,7 @@ public class PlayersController : ControllerBase
 
         bool? NearestIs12P(int playerId, DateTime time, bool beforeOnly)
         {
-            var dateList = tableDatesByPlayer.GetValueOrDefault(playerId, []);
+            List<(DateTime, bool Is12P)> dateList = tableDatesByPlayer.GetValueOrDefault(playerId, []);
             if (dateList.Count == 0)
                 return null;
 
@@ -1201,15 +1202,15 @@ public class PlayersController : ControllerBase
             if (beforeOnly && best.Item1 > time)
                 return null;
 
-            var bestDiff = (best.Item1 - time).Duration();
+            TimeSpan bestDiff = (best.Item1 - time).Duration();
 
             for (int i = 1; i < dateList.Count; i++)
             {
-                var date = dateList[i];
+                (DateTime, bool Is12P) date = dateList[i];
                 if (beforeOnly && date.Item1 > time)
                     break;
 
-                var diff = (date.Item1 - time).Duration();
+                TimeSpan diff = (date.Item1 - time).Duration();
                 if (diff < bestDiff)
                 {
                     best = date;

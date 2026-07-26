@@ -50,7 +50,7 @@ public class PenaltyRequestsController : ControllerBase
         var requestsData = await _context.PenaltyRequests
             .AsNoTracking()
             .Where(r => r.Game == game)
-            .Select(r => new { PenaltyRequest = r, PlayerName = r.Player.Name, ReporterName = r.Reporter == null ? string.Empty : r.Reporter.Name})
+            .Select(r => new { PenaltyRequest = r, PlayerName = r.Player.Name, ReporterName = r.Reporter == null ? string.Empty : r.Reporter.Name })
             .ToArrayAsync();
 
         if (requestsData is null)
@@ -71,7 +71,7 @@ public class PenaltyRequestsController : ControllerBase
             .Select(p => new { p.Id, p.Name })
             .SingleOrDefaultAsync();
 
-        if (player is null) 
+        if (player is null)
             return NotFound();
 
         var reporter = await _context.PlayerGameRegistrations
@@ -84,7 +84,7 @@ public class PenaltyRequestsController : ControllerBase
         if (reporter is null)
             return NotFound();
 
-        var table = await _context.Tables
+        Table? table = await _context.Tables
             .Where(t => t.Id == tableID)
             .FirstOrDefaultAsync();
 

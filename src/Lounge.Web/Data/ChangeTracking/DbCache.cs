@@ -46,21 +46,21 @@ public class DbCache : IChangeTrackingSubscriber, IDbCache
         IEnumerable<TableScore> tableScores,
         IEnumerable<NameChange> nameChanges)
     {
-        foreach (var bonus in bonuses)
+        foreach (Bonus bonus in bonuses)
             _bonuses[bonus.Id] = bonus;
 
-        foreach (var placement in placements)
+        foreach (Placement placement in placements)
             _placements[placement.Id] = placement;
 
-        foreach (var player in players)
+        foreach (Player player in players)
             _players[player.Id] = player;
 
-        foreach (var table in tables)
+        foreach (Table table in tables)
             _tables[table.Id] = table;
 
-        foreach (var tableScore in tableScores)
+        foreach (TableScore tableScore in tableScores)
         {
-            if (!_tableScores.TryGetValue(tableScore.TableId, out var tableScoresDict))
+            if (!_tableScores.TryGetValue(tableScore.TableId, out Dictionary<int, TableScore>? tableScoresDict))
             {
                 tableScoresDict = [];
                 _tableScores[tableScore.TableId] = tableScoresDict;
@@ -69,21 +69,21 @@ public class DbCache : IChangeTrackingSubscriber, IDbCache
             tableScoresDict[tableScore.PlayerId] = tableScore;
         }
 
-        foreach (var penalty in penalties)
+        foreach (Penalty penalty in penalties)
             _penalties[penalty.Id] = penalty;
 
         _playerGameRegistrations[RegistrationGameMode.mk8dx] = [];
         _playerGameRegistrations[RegistrationGameMode.mkworld] = [];
-        foreach (var playerGameRegistration in playerGameRegistrations)
+        foreach (PlayerGameRegistration playerGameRegistration in playerGameRegistrations)
         {
-            var registrations = _playerGameRegistrations[playerGameRegistration.Game];
+            Dictionary<int, PlayerGameRegistration> registrations = _playerGameRegistrations[playerGameRegistration.Game];
             registrations[playerGameRegistration.PlayerId] = playerGameRegistration;
         }
 
-        foreach (var playerSeasonDataEntry in playerSeasonData)
+        foreach (PlayerSeasonData playerSeasonDataEntry in playerSeasonData)
         {
-            var key = (playerSeasonDataEntry.Game, playerSeasonDataEntry.Season);
-            if (!_playerSeasonData.TryGetValue(key, out var seasonData))
+            (GameMode Game, int Season) key = (playerSeasonDataEntry.Game, playerSeasonDataEntry.Season);
+            if (!_playerSeasonData.TryGetValue(key, out Dictionary<int, PlayerSeasonData>? seasonData))
             {
                 seasonData = [];
                 _playerSeasonData[key] = seasonData;
@@ -92,10 +92,10 @@ public class DbCache : IChangeTrackingSubscriber, IDbCache
             seasonData[playerSeasonDataEntry.PlayerId] = playerSeasonDataEntry;
         }
 
-        foreach (var nameChange in nameChanges)
+        foreach (NameChange nameChange in nameChanges)
             _nameChanges[nameChange.Id] = nameChange;
 
-        foreach (var subscriber in _subscribers)
+        foreach (IDbCacheUpdateSubscriber subscriber in _subscribers)
             subscriber.OnChange(this);
     }
 
@@ -110,21 +110,21 @@ public class DbCache : IChangeTrackingSubscriber, IDbCache
         List<TableScoreChange> tableScores,
         List<NameChangeChange> nameChanges)
     {
-        foreach (var bonus in bonuses)
+        foreach (BonusChange bonus in bonuses)
             _bonuses[bonus.Id] = bonus.Entity!;
 
-        foreach (var placement in placements)
+        foreach (PlacementChange placement in placements)
             _placements[placement.Id] = placement.Entity!;
 
-        foreach (var player in players)
+        foreach (PlayerChange player in players)
             _players[player.Id] = player.Entity!;
 
-        foreach (var table in tables)
+        foreach (TableChange table in tables)
             _tables[table.Id] = table.Entity!;
 
-        foreach (var tableScore in tableScores)
+        foreach (TableScoreChange tableScore in tableScores)
         {
-            if (!_tableScores.TryGetValue(tableScore.TableId, out var tableScoresDict))
+            if (!_tableScores.TryGetValue(tableScore.TableId, out Dictionary<int, TableScore>? tableScoresDict))
             {
                 _tableScores[tableScore.TableId] = tableScoresDict = [];
             }
@@ -132,12 +132,12 @@ public class DbCache : IChangeTrackingSubscriber, IDbCache
             tableScoresDict[tableScore.PlayerId] = tableScore.Entity!;
         }
 
-        foreach (var penalty in penalties)
+        foreach (PenaltyChange penalty in penalties)
             _penalties[penalty.Id] = penalty.Entity!;
 
-        foreach (var registration in registrations)
+        foreach (PlayerGameRegistrationChange registration in registrations)
         {
-            if (!_playerGameRegistrations.TryGetValue(registration.Game, out var registrationsDict))
+            if (!_playerGameRegistrations.TryGetValue(registration.Game, out Dictionary<int, PlayerGameRegistration>? registrationsDict))
             {
                 registrationsDict = [];
                 _playerGameRegistrations[registration.Game] = registrationsDict;
@@ -145,10 +145,10 @@ public class DbCache : IChangeTrackingSubscriber, IDbCache
             registrationsDict[registration.PlayerId] = registration.Entity!;
         }
 
-        foreach (var playerSeasonDataEntry in playerSeasonData)
+        foreach (PlayerSeasonDataChange playerSeasonDataEntry in playerSeasonData)
         {
-            var key = (playerSeasonDataEntry.Game, playerSeasonDataEntry.Season);
-            if (!_playerSeasonData.TryGetValue(key, out var seasonData))
+            (GameMode Game, int Season) key = (playerSeasonDataEntry.Game, playerSeasonDataEntry.Season);
+            if (!_playerSeasonData.TryGetValue(key, out Dictionary<int, PlayerSeasonData>? seasonData))
             {
                 _playerSeasonData[key] = seasonData = [];
             }
@@ -156,10 +156,10 @@ public class DbCache : IChangeTrackingSubscriber, IDbCache
             seasonData[playerSeasonDataEntry.PlayerId] = playerSeasonDataEntry.Entity!;
         }
 
-        foreach (var nameChange in nameChanges)
+        foreach (NameChangeChange nameChange in nameChanges)
             _nameChanges[nameChange.Id] = nameChange.Entity!;
 
-        foreach (var subscriber in _subscribers)
+        foreach (IDbCacheUpdateSubscriber subscriber in _subscribers)
             subscriber.OnChange(this);
     }
 }

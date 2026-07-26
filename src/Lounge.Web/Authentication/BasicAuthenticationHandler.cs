@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Primitives;
 using System;
 using System.Net.Http.Headers;
 using System.Security.Claims;
@@ -21,7 +22,7 @@ public class BasicAuthenticationHandler : AuthenticationHandler<AuthenticationSc
         IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger,
         UrlEncoder encoder,
-        IConfiguration configuration) 
+        IConfiguration configuration)
         : base(options, logger, encoder)
     {
         _apiUsername = configuration["APICredentials:Username"]!;
@@ -31,7 +32,7 @@ public class BasicAuthenticationHandler : AuthenticationHandler<AuthenticationSc
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        if (!Request.Headers.TryGetValue("Authorization", out var authorizationHeader) || !authorizationHeader.ToString().StartsWith("Basic "))
+        if (!Request.Headers.TryGetValue("Authorization", out StringValues authorizationHeader) || !authorizationHeader.ToString().StartsWith("Basic "))
         {
             return Task.FromResult(AuthenticateResult.NoResult());
         }
@@ -51,7 +52,7 @@ public class BasicAuthenticationHandler : AuthenticationHandler<AuthenticationSc
 
             if (usernameMatch && passwordMatch)
             {
-                var claims = new[] { new Claim(ClaimTypes.NameIdentifier, username) };
+                Claim[] claims = new[] { new Claim(ClaimTypes.NameIdentifier, username) };
                 var identity = new ClaimsIdentity(claims, Scheme.Name);
                 var principal = new ClaimsPrincipal(identity);
                 var ticket = new AuthenticationTicket(principal, Scheme.Name);

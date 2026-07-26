@@ -2,6 +2,8 @@ using Lounge.Web.Data.Entities;
 using Lounge.Web.Data.Entities.ChangeTracking;
 using Lounge.Web.Settings;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using System;
 
 namespace Lounge.Web.Data;
@@ -114,9 +116,9 @@ public class ApplicationDbContext : DbContext
             .HasNoKey()
             .ToView(null);
 
-        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        foreach (IMutableEntityType entityType in modelBuilder.Model.GetEntityTypes())
         {
-            foreach (var property in entityType.GetProperties())
+            foreach (IMutableProperty property in entityType.GetProperties())
             {
                 if (property.ClrType == typeof(DateTime))
                 {
@@ -137,9 +139,9 @@ public class ApplicationDbContext : DbContext
             }
         }
 
-        foreach (var changeType in modelBuilder.Model.FindLeastDerivedEntityTypes(typeof(Change)))
+        foreach (IMutableEntityType changeType in modelBuilder.Model.FindLeastDerivedEntityTypes(typeof(Change)))
         {
-            var builder = modelBuilder.Entity(changeType.ClrType).HasNoKey().ToView(null);
+            EntityTypeBuilder builder = modelBuilder.Entity(changeType.ClrType).HasNoKey().ToView(null);
 
             builder.Property(nameof(Change.Version)).HasColumnName("SYS_CHANGE_VERSION");
             builder.Property(nameof(Change.CreationVersion)).HasColumnName("SYS_CHANGE_CREATION_VERSION");

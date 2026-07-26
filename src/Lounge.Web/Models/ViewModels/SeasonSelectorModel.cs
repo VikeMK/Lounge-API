@@ -11,7 +11,7 @@ public class SeasonSelectorModel
     public int CurrentSeason { get; set; }
     public IReadOnlyList<int> ValidSeasons { get; set; } = [];
     public Dictionary<string, object>? ExtraRouteValues { get; set; } // For additional routing needs
-    
+
     /// <summary>
     /// The player count for the current view (12 or 24). Only used for MKWorld game mode.
     /// </summary>

@@ -44,10 +44,10 @@ public class LoungeSettingsService : ILoungeSettingsService
     public IReadOnlyDictionary<GameMode, IReadOnlyDictionary<int, double>> SquadQueueMultipliers => _settings.Value.SquadQueueMultipliers;
 
     public IReadOnlyDictionary<GameMode, IReadOnlyDictionary<int, IReadOnlyList<string>>> RecordsTierOrders => _settings.Value.RecordsTierOrders;
-    
+
     public Rank GetRank(int? mmr, GameMode game, int season)
     {
-        if (!_settings.Value.MmrRanks[game].TryGetValue(season, out var mmrRanks))
+        if (!_settings.Value.MmrRanks[game].TryGetValue(season, out IReadOnlyList<(int Mmr, Rank Rank)>? mmrRanks))
             throw new Exception($"No MMR ranks configured for game {game} season {season}");
 
         if (mmr is null)
@@ -67,17 +67,17 @@ public class LoungeSettingsService : ILoungeSettingsService
 
     public IReadOnlyDictionary<string, int> GetRanks(GameMode game, int season)
     {
-        return _settings.Value.RanksByName[game].TryGetValue(season, out var ranks) ? ranks : new Dictionary<string, int>();
+        return _settings.Value.RanksByName[game].TryGetValue(season, out IReadOnlyDictionary<string, int>? ranks) ? ranks : new Dictionary<string, int>();
     }
 
     public IReadOnlyList<string> GetRecordsTierOrder(GameMode game, int season)
     {
-        return _settings.Value.RecordsTierOrders[game].TryGetValue(season, out var tierOrder) ? tierOrder : [];
+        return _settings.Value.RecordsTierOrders[game].TryGetValue(season, out IReadOnlyList<string>? tierOrder) ? tierOrder : [];
     }
 
     public IReadOnlyDictionary<string, IReadOnlyList<string>> GetDivisionsToTier(GameMode game, int season)
     {
-        return _settings.Value.DivisionsToTier[game].TryGetValue(season, out var divisionsToTier)
+        return _settings.Value.DivisionsToTier[game].TryGetValue(season, out IReadOnlyDictionary<string, IReadOnlyList<string>>? divisionsToTier)
             ? divisionsToTier
             : new Dictionary<string, IReadOnlyList<string>>();
     }
@@ -104,9 +104,9 @@ public class LoungeSettingsService : ILoungeSettingsService
             var allRanksByName = new Dictionary<GameMode, IReadOnlyDictionary<int, IReadOnlyDictionary<string, int>>>();
             var allDivisionsToTier = new Dictionary<GameMode, IReadOnlyDictionary<int, IReadOnlyDictionary<string, IReadOnlyList<string>>>>();
 
-            foreach ((var gameStr, var gameSettings) in loungeSettings.Games)
+            foreach ((var gameStr, GameSettings? gameSettings) in loungeSettings.Games)
             {
-                var game = Enum.Parse<GameMode>(gameStr, true);
+                GameMode game = Enum.Parse<GameMode>(gameStr, true);
 
                 var validSeasons = new List<int>();
                 var refreshDelays = new Dictionary<int, TimeSpan>();
@@ -116,7 +116,7 @@ public class LoungeSettingsService : ILoungeSettingsService
                 var ranksByName = new Dictionary<int, IReadOnlyDictionary<string, int>>();
                 var divisionsToTier = new Dictionary<int, IReadOnlyDictionary<string, IReadOnlyList<string>>>();
 
-                foreach ((var seasonStr, var settings) in gameSettings.Seasons)
+                foreach ((var seasonStr, SeasonSettings? settings) in gameSettings.Seasons)
                 {
                     if (int.TryParse(seasonStr, out int season))
                     {
@@ -140,7 +140,7 @@ public class LoungeSettingsService : ILoungeSettingsService
                                 level = int.Parse(rankParts[1]);
                             }
 
-                            var division = Enum.Parse<Division>(divisionStr);
+                            Division division = Enum.Parse<Division>(divisionStr);
                             seasonRanks.Add((mmr, new Rank(division, level)));
                         }
 

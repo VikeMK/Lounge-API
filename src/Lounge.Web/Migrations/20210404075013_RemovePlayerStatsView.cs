@@ -11,7 +11,7 @@ public partial class RemovePlayerStatsView : Migration
 
     protected override void Down(MigrationBuilder migrationBuilder)
     {
-			migrationBuilder.Sql(@"CREATE VIEW View_PlayerStats AS
+        migrationBuilder.Sql(@"CREATE VIEW View_PlayerStats AS
 SELECT
 	CONVERT(INT, RANK() OVER(ORDER BY (CASE WHEN AllTime.EventsPlayed = 0 THEN 0 ELSE 1 END) DESC, Mmr DESC)) as Rank,
 	Id,
@@ -53,5 +53,5 @@ OUTER APPLY (
 		WHERE s.PlayerId = p.Id AND s.NewMmr IS NOT NULL AND t.DeletedOn IS NULL
 		ORDER BY t.VerifiedOn DESC) d) LastTen");
 
-		}
+    }
 }

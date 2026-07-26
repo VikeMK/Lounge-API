@@ -24,7 +24,7 @@ public class StatsPageModel : PageModel
     public IActionResult OnGet(string game, int? season = null, int? p = null)
     {
         // Parse the game from route parameter
-        if (!Enum.TryParse<RegistrationGameMode>(game, ignoreCase: true, out var parsedGame))
+        if (!Enum.TryParse<RegistrationGameMode>(game, ignoreCase: true, out RegistrationGameMode parsedGame))
             return NotFound();
 
         ValidSeasons = parsedGame == RegistrationGameMode.mk8dx
@@ -38,7 +38,7 @@ public class StatsPageModel : PageModel
         if (!ModelState.IsValid)
             return RedirectToPage("Stats", new { game });
 
-        var gameMode = parsedGame switch
+        GameMode gameMode = parsedGame switch
         {
             RegistrationGameMode.mkworld => season switch
             {

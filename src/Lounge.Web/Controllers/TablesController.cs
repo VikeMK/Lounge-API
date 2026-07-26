@@ -35,7 +35,7 @@ public class TablesController : ControllerBase
     [AllowAnonymous]
     public async Task<ActionResult<TableDetailsViewModel>> GetTable(int tableId)
     {
-        var table = await _context.Tables
+        Table? table = await _context.Tables
             .AsNoTracking()
             .SelectPropertiesForTableDetails()
             .SingleOrDefaultAsync(t => t.Id == tableId);
@@ -53,7 +53,7 @@ public class TablesController : ControllerBase
         if (!_loungeSettingsService.ValidateGameAndSeason(ref game, ref season, out var error, allowMkWorldFallback: false))
             return BadRequest(error);
 
-        var tables = await _context.Tables
+        List<Table> tables = await _context.Tables
             .AsNoTracking()
             .Where(t => t.CreatedOn >= from && (to == null || t.CreatedOn <= to) && t.Season == season && t.Game == game)
             .SelectPropertiesForTableDetails()
@@ -69,7 +69,7 @@ public class TablesController : ControllerBase
         if (!_loungeSettingsService.ValidateGameAndSeason(ref game, ref season, out var error, allowMkWorldFallback: false))
             return BadRequest(error);
 
-        var tables = await _context.Tables
+        List<Table> tables = await _context.Tables
             .AsNoTracking()
             .SelectPropertiesForTableDetails()
             .Where(t => t.VerifiedOn == null && t.DeletedOn == null && t.Season == season && t.Game == game)
@@ -104,7 +104,7 @@ public class TablesController : ControllerBase
         if (playerNames.Count != vm.Scores.Count)
             return BadRequest("Duplicate player name in scores");
 
-        var players = await _context.PlayerGameRegistrations
+        List<Player> players = await _context.PlayerGameRegistrations
             .Where(pgr => pgr.Game == game.GetRegistrationGameMode())
             .Select(pgr => pgr.Player)
             .Where(p => normalizedPlayerNames.Contains(p.NormalizedName))
@@ -135,7 +135,7 @@ public class TablesController : ControllerBase
         int playersPerTeam = numPlayers / numTeams;
 
         var tableScores = new List<TableScore>();
-        foreach (var score in vm.Scores)
+        foreach (NewTableViewModel.PlayerScore score in vm.Scores)
         {
             tableScores.Add(new TableScore
             {
@@ -151,7 +151,7 @@ public class TablesController : ControllerBase
         {
             scores[i] = vm.Scores
                 .Where(score => score.Team == i)
-                .Select(score => (score.PlayerName, playerCountryCodeLookup[score.PlayerName] , score.Score))
+                .Select(score => (score.PlayerName, playerCountryCodeLookup[score.PlayerName], score.Score))
                 .ToArray();
 
             if (scores[i].Length != playersPerTeam)
@@ -189,7 +189,7 @@ public class TablesController : ControllerBase
     [HttpPost("setMultipliers")]
     public async Task<IActionResult> SetMultipliers(int tableId, GameMode game, [FromBody] Dictionary<string, double> multipliers)
     {
-        var table = await _context.Tables
+        Table? table = await _context.Tables
             .Include(t => t.Scores)
             .ThenInclude(t => t.Player)
             .FirstOrDefaultAsync(t => t.Id == tableId);
@@ -206,7 +206,7 @@ public class TablesController : ControllerBase
         foreach ((string name, double multiplier) in multipliers)
         {
             bool foundPlayer = false;
-            foreach (var score in table.Scores)
+            foreach (TableScore score in table.Scores)
             {
                 if (PlayerUtils.NormalizeName(name) == score.Player.NormalizedName)
                 {
@@ -228,7 +228,7 @@ public class TablesController : ControllerBase
     [HttpPost("setScores")]
     public async Task<IActionResult> SetScores(int tableId, GameMode game, [FromBody] Dictionary<string, int> scores)
     {
-        var table = await _context.Tables
+        Table? table = await _context.Tables
             .Include(t => t.Scores)
             .ThenInclude(t => t.Player)
             .FirstOrDefaultAsync(t => t.Id == tableId);
@@ -248,7 +248,7 @@ public class TablesController : ControllerBase
         foreach ((string name, int score) in scores)
         {
             bool foundPlayer = false;
-            foreach (var tableScore in table.Scores)
+            foreach (TableScore tableScore in table.Scores)
             {
                 if (PlayerUtils.NormalizeName(name) == tableScore.Player.NormalizedName)
                 {
@@ -304,7 +304,7 @@ public class TablesController : ControllerBase
             int prevRank = 0;
             int prevScore = -1;
             int[] teamOrder = new int[scores.Select(s => s.Team).Max() + 1];
-            foreach (var team in scores.GroupBy(s => s.Team).OrderByDescending(g => g.Sum(s => s.Score)))
+            foreach (IGrouping<int, TableScore>? team in scores.GroupBy(s => s.Team).OrderByDescending(g => g.Sum(s => s.Score)))
             {
                 var score = team.Sum(s => s.Score);
                 prevRank = teamOrder[team.Key] = score == prevScore ? prevRank : rank;
@@ -319,7 +319,7 @@ public class TablesController : ControllerBase
     [HttpPost("setTableMessageId")]
     public async Task<IActionResult> SetTableMessageId(int tableId, GameMode game, string tableMessageId)
     {
-        var table = await _context.Tables.FirstOrDefaultAsync(t => t.Id == tableId);
+        Table? table = await _context.Tables.FirstOrDefaultAsync(t => t.Id == tableId);
 
         if (table is null)
             return NotFound();
@@ -337,7 +337,7 @@ public class TablesController : ControllerBase
     [HttpPost("setUpdateMessageId")]
     public async Task<IActionResult> SetUpdateMessageId(int tableId, GameMode game, string updateMessageId)
     {
-        var table = await _context.Tables.FirstOrDefaultAsync(t => t.Id == tableId);
+        Table? table = await _context.Tables.FirstOrDefaultAsync(t => t.Id == tableId);
 
         if (table is null)
             return NotFound();
@@ -353,9 +353,9 @@ public class TablesController : ControllerBase
     }
 
     [HttpPost("verify")]
-    public async Task<ActionResult<TableDetailsViewModel>> Verify(int tableId, GameMode game, bool preview=false)
+    public async Task<ActionResult<TableDetailsViewModel>> Verify(int tableId, GameMode game, bool preview = false)
     {
-        var table = await _context.Tables
+        Table? table = await _context.Tables
             .Include(t => t.Scores)
             .ThenInclude(t => t.Player.SeasonData)
             .FirstOrDefaultAsync(t => t.Id == tableId);
@@ -401,11 +401,11 @@ public class TablesController : ControllerBase
         }
 
         var playersWithNewPeakMmr = new HashSet<int>();
-        var mmrDeltas = TableUtils.GetMMRDeltas(scores);
-        foreach (var score in table.Scores)
+        Dictionary<string, int> mmrDeltas = TableUtils.GetMMRDeltas(scores);
+        foreach (TableScore score in table.Scores)
         {
             var delta = mmrDeltas[score.Player.Name];
-            var seasonData = seasonDataLookup[score.PlayerId]!;
+            PlayerSeasonData seasonData = seasonDataLookup[score.PlayerId]!;
             int prevMmr = seasonData.Mmr;
             int newMmr = prevMmr + delta;
             score.PrevMmr = prevMmr;
@@ -449,11 +449,11 @@ public class TablesController : ControllerBase
             }
         }
 
-        var vm = TableUtils.GetTableDetails(table, _loungeSettingsService);
+        TableDetailsViewModel vm = TableUtils.GetTableDetails(table, _loungeSettingsService);
 
-        foreach (var team in vm.Teams)
+        foreach (TableDetailsViewModel.Team team in vm.Teams)
         {
-            foreach (var score in team.Scores)
+            foreach (TableDetailsViewModel.TableScore score in team.Scores)
             {
                 score.IsNewPeakMmr = playersWithNewPeakMmr.Contains(score.PlayerId);
             }
@@ -465,7 +465,7 @@ public class TablesController : ControllerBase
     [HttpDelete]
     public async Task<IActionResult> Delete(int tableId, GameMode game)
     {
-        var table = await _context.Tables
+        Table? table = await _context.Tables
             .Include(t => t.Scores)
             .ThenInclude(t => t.Player.SeasonData)
             .FirstOrDefaultAsync(t => t.Id == tableId);
@@ -487,9 +487,9 @@ public class TablesController : ControllerBase
 
         if (table.VerifiedOn is not null)
         {
-            foreach (var score in table.Scores)
+            foreach (TableScore score in table.Scores)
             {
-                var seasonData = seasonDataLookup[score.PlayerId]!;
+                PlayerSeasonData seasonData = seasonDataLookup[score.PlayerId]!;
                 var curMMR = seasonData.Mmr;
                 var diff = score.NewMmr!.Value - score.PrevMmr!.Value;
                 var newMMR = Math.Max(0, curMMR - diff);

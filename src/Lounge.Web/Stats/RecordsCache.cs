@@ -73,7 +73,7 @@ public class RecordsCache : IDbCacheUpdateSubscriber, IRecordsCache
                     .Where(t => t.Team == record.Team)
                     .Select(s =>
                     {
-                        var player = dbCache.Players[s.PlayerId];
+                        Data.Entities.Player player = dbCache.Players[s.PlayerId];
                         return new Player(player.Id, player.Name, player.CountryCode);
                     })
                     .ToList();

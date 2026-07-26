@@ -1,4 +1,5 @@
 using Lounge.Web.Data.ChangeTracking;
+using Lounge.Web.Data.Entities;
 using Lounge.Web.Models.Enums;
 using Lounge.Web.Models.ViewModels;
 using Lounge.Web.Settings;
@@ -29,17 +30,17 @@ public class PlayerDetailsViewModelService : IPlayerDetailsViewModelService
 
     public PlayerDetailsViewModel? GetPlayerDetails(int playerId, GameMode game, int season)
     {
-        if (!_playerStatsCache.TryGetPlayerStatsById(playerId, game, season, out var playerData))
+        if (!_playerStatsCache.TryGetPlayerStatsById(playerId, game, season, out PlayerLeaderboardData? playerData))
             return null;
 
-        if (!_playerDetailsCache.TryGetPlayerDetailsById(playerId, game, season, out var player))
+        if (!_playerDetailsCache.TryGetPlayerDetailsById(playerId, game, season, out PlayerDetails? player))
             return null;
 
         var mmrChanges = new List<PlayerDetailsViewModel.MmrChange>();
 
         foreach (var placementId in player.PlacementIds)
         {
-            var placement = _dbCache.Placements[placementId];
+            Placement placement = _dbCache.Placements[placementId];
             mmrChanges.Add(new PlayerDetailsViewModel.MmrChange(
                 changeId: null,
                 newMmr: placement.Mmr,
@@ -50,9 +51,9 @@ public class PlayerDetailsViewModelService : IPlayerDetailsViewModelService
 
         foreach (var tableId in player.TableIds)
         {
-            var table = _dbCache.Tables[tableId];
-            var tableScores = _dbCache.TableScores[tableId];
-            var tableScore = tableScores[playerId];
+            Table table = _dbCache.Tables[tableId];
+            Dictionary<int, TableScore> tableScores = _dbCache.TableScores[tableId];
+            TableScore tableScore = tableScores[playerId];
             if (table.VerifiedOn is null)
                 continue;
 
@@ -61,7 +62,7 @@ public class PlayerDetailsViewModelService : IPlayerDetailsViewModelService
 
             int numTeams = table.NumTeams;
             int[] teamTotals = new int[table.NumTeams];
-            foreach (var score in tableScores.Values)
+            foreach (TableScore score in tableScores.Values)
                 teamTotals[score.Team] += score.Score;
 
             int playerTeamTotal = teamTotals[tableScore.Team];
@@ -71,7 +72,7 @@ public class PlayerDetailsViewModelService : IPlayerDetailsViewModelService
             List<int> partnerScores = [];
             List<int> partnerIds = [];
 
-            foreach (var score in tableScores.Values)
+            foreach (TableScore score in tableScores.Values)
             {
                 if (score.Team == tableScore.Team && score.PlayerId != playerId)
                 {
@@ -108,7 +109,7 @@ public class PlayerDetailsViewModelService : IPlayerDetailsViewModelService
 
         foreach (var penaltyId in player.PenaltyIds)
         {
-            var penalty = _dbCache.Penalties[penaltyId];
+            Penalty penalty = _dbCache.Penalties[penaltyId];
             var newMmr = penalty.NewMmr;
             var delta = newMmr - penalty.PrevMmr;
 
@@ -132,7 +133,7 @@ public class PlayerDetailsViewModelService : IPlayerDetailsViewModelService
 
         foreach (var bonusId in player.BonusIds)
         {
-            var bonus = _dbCache.Bonuses[bonusId];
+            Bonus bonus = _dbCache.Bonuses[bonusId];
             var newMmr = bonus.NewMmr;
             var delta = newMmr - bonus.PrevMmr;
 
@@ -157,7 +158,7 @@ public class PlayerDetailsViewModelService : IPlayerDetailsViewModelService
         mmrChanges = mmrChanges.OrderBy(c => c.Time).ToList();
 
         int mmr = 0;
-        foreach (var change in mmrChanges)
+        foreach (PlayerDetailsViewModel.MmrChange change in mmrChanges)
         {
             if (change.Reason is PlayerDetailsViewModel.MmrChangeReason.TableDelete or PlayerDetailsViewModel.MmrChangeReason.PenaltyDelete or PlayerDetailsViewModel.MmrChangeReason.StrikeDelete or PlayerDetailsViewModel.MmrChangeReason.BonusDelete)
             {
@@ -171,10 +172,10 @@ public class PlayerDetailsViewModelService : IPlayerDetailsViewModelService
         if (mmrChanges.Count > 0)
         {
             var changesToRemove = new HashSet<int>();
-            var prev = mmrChanges[0];
+            PlayerDetailsViewModel.MmrChange prev = mmrChanges[0];
             for (int i = 1; i < mmrChanges.Count; i++)
             {
-                var cur = mmrChanges[i];
+                PlayerDetailsViewModel.MmrChange cur = mmrChanges[i];
                 if (prev.ChangeId == cur.ChangeId)
                 {
                     switch ((prev.Reason, cur.Reason))

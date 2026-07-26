@@ -77,8 +77,8 @@ public class BonusesController : ControllerBase
         var player = await _context.PlayerGameRegistrations
             .Where(pgr => pgr.Game == game.GetRegistrationGameMode())
             .Select(pgr => pgr.Player)
-            .Where(p => 
-                (name == null || p.NormalizedName == PlayerUtils.NormalizeName(name)) && 
+            .Where(p =>
+                (name == null || p.NormalizedName == PlayerUtils.NormalizeName(name)) &&
                 (mkcId == null || p.RegistryId == mkcId.Value))
             .Select(p => new
             {
@@ -91,7 +91,7 @@ public class BonusesController : ControllerBase
         if (player is null)
             return NotFound();
 
-        var seasonData = player.CurrentSeasonData;
+        PlayerSeasonData? seasonData = player.CurrentSeasonData;
         if (seasonData is null)
             return BadRequest("Player has not been placed yet, so bonus can't be given");
 
@@ -132,8 +132,8 @@ public class BonusesController : ControllerBase
         if (bonusData is null)
             return NotFound();
 
-        var bonus = bonusData.Bonus;
-        var seasonData = bonusData.SeasonData;
+        Bonus bonus = bonusData.Bonus;
+        PlayerSeasonData seasonData = bonusData.SeasonData;
 
         if (!_loungeSettingsService.ValidateGameMatchesAndFromCurrentSeason(game, bonus.Season, bonus.Game, out var error))
             return BadRequest(error);

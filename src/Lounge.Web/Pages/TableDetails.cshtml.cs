@@ -1,4 +1,5 @@
 using Lounge.Web.Data;
+using Lounge.Web.Data.Entities;
 using Lounge.Web.Models.Enums;
 using Lounge.Web.Models.ViewModels;
 using Lounge.Web.Settings;
@@ -23,14 +24,14 @@ public class TableDetailsPageModel : PageModel
     }
 
     public required TableDetailsViewModel Data { get; set; }
-    
+
     public async Task<IActionResult> OnGetAsync(string game, int id)
     {
         // Parse the game from route parameter
-        if (!Enum.TryParse<RegistrationGameMode>(game, ignoreCase: true, out var parsedGame))
+        if (!Enum.TryParse<RegistrationGameMode>(game, ignoreCase: true, out RegistrationGameMode parsedGame))
             return NotFound();
 
-        var table = await _context.Tables
+        Table? table = await _context.Tables
             .AsNoTracking()
             .SelectPropertiesForTableDetails()
             .FirstOrDefaultAsync(t => t.Id == id);

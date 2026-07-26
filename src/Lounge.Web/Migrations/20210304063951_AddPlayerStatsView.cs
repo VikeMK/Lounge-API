@@ -51,6 +51,6 @@ OUTER APPLY (
 
     protected override void Down(MigrationBuilder migrationBuilder)
     {
-			migrationBuilder.Sql("DROP VIEW View_PlayerStats");
+        migrationBuilder.Sql("DROP VIEW View_PlayerStats");
     }
 }

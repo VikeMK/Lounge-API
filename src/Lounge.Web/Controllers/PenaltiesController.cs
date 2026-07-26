@@ -103,7 +103,7 @@ public class PenaltiesController : ControllerBase
         if (player is null)
             return NotFound();
 
-        var seasonData = player.CurrentSeasonData;
+        PlayerSeasonData? seasonData = player.CurrentSeasonData;
         if (seasonData is null)
             return BadRequest("Player has not been placed yet, so penalty can't be given");
 
@@ -142,8 +142,8 @@ public class PenaltiesController : ControllerBase
         if (penaltyData is null)
             return NotFound();
 
-        var penalty = penaltyData.Penalty;
-        var seasonData = penaltyData.SeasonData;
+        Penalty penalty = penaltyData.Penalty;
+        PlayerSeasonData seasonData = penaltyData.SeasonData;
 
         if (!_loungeSettingsService.ValidateGameMatchesAndFromCurrentSeason(game, penalty.Season, penalty.Game, out var error))
             return BadRequest(error);

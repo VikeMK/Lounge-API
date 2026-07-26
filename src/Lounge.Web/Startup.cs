@@ -100,11 +100,11 @@ public class Startup
             {
                 ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
             });
-        services.AddHttpClient("NoRedirects").ConfigurePrimaryHttpMessageHandler(() => 
-            new HttpClientHandler() 
-            { 
-                AllowAutoRedirect = false, 
-                ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator 
+        services.AddHttpClient("NoRedirects").ConfigurePrimaryHttpMessageHandler(() =>
+            new HttpClientHandler()
+            {
+                AllowAutoRedirect = false,
+                ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
             });
 
         services.AddLocalization(options => options.ResourcesPath = "Resources");
@@ -137,19 +137,19 @@ public class Startup
 
         app.UseSwagger();
 
-        var locOptions = app.ApplicationServices.GetRequiredService<IOptions<RequestLocalizationOptions>>();
+        IOptions<RequestLocalizationOptions> locOptions = app.ApplicationServices.GetRequiredService<IOptions<RequestLocalizationOptions>>();
         app.UseRequestLocalization(locOptions.Value);
-        
-        var rewriteOptions = new RewriteOptions()
+
+        RewriteOptions rewriteOptions = new RewriteOptions()
             .AddRedirect("^$", "mk8dx")  // / -> /mk8dx
             .AddRedirect("^Leaderboard", "mk8dx/Leaderboard")  // /Leaderboard -> /mk8dx
             .AddRedirect("^PlayerDetails/([0-9]+)", "mk8dx/PlayerDetails/$1")  // /PlayerDetails/123 -> /mk8dx/PlayerDetails/123
             .AddRedirect("^TableDetails/([0-9]+)", "mk8dx/TableDetails/$1")  // /TableDetails/456 -> /mk8dx/TableDetails/456
             .AddRedirect("^Stats", "mk8dx/Stats")  // /Stats -> /mk8dx/Stats
             .AddRedirect("^Records", "mk8dx/Records");  // /Records -> /mk8dx/Records
-        
+
         app.UseRewriter(rewriteOptions);
-        
+
         app.UseStaticFiles(new StaticFileOptions
         {
             OnPrepareResponse = ctx =>

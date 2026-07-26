@@ -1,4 +1,5 @@
 using Lounge.Web.Data.ChangeTracking;
+using Lounge.Web.Data.Entities;
 using Lounge.Web.Models.Enums;
 using Lounge.Web.Settings;
 using System;
@@ -27,10 +28,10 @@ public class PlayerStatsCache : IPlayerStatCache, IDbCacheUpdateSubscriber
 
     public IReadOnlyList<PlayerLeaderboardData> GetAllStats(GameMode game, int season, LeaderboardSortOrder sortOrder = LeaderboardSortOrder.Mmr)
     {
-        if (!_seasonStats.TryGetValue((game, season), out var seasonStats))
+        if (!_seasonStats.TryGetValue((game, season), out SeasonStatsData? seasonStats))
             return [];
 
-        if (seasonStats.PlayerSortOrders.TryGetValue(sortOrder, out var sortedStats))
+        if (seasonStats.PlayerSortOrders.TryGetValue(sortOrder, out IReadOnlyList<PlayerLeaderboardData>? sortedStats))
             return sortedStats;
 
         sortedStats = GetSortedPlayerData(seasonStats.Players.Values, sortOrder);
@@ -40,28 +41,28 @@ public class PlayerStatsCache : IPlayerStatCache, IDbCacheUpdateSubscriber
 
     public IReadOnlySet<string> GetAllCountryCodes(GameMode game, int season)
     {
-        return _seasonStats.TryGetValue((game, season), out var seasonData) ? seasonData.CountryCodes : ImmutableHashSet<string>.Empty;
+        return _seasonStats.TryGetValue((game, season), out SeasonStatsData? seasonData) ? seasonData.CountryCodes : ImmutableHashSet<string>.Empty;
     }
 
     public bool TryGetPlayerStatsById(int id, GameMode game, int season, [NotNullWhen(true)] out PlayerLeaderboardData? playerStat)
     {
         playerStat = null;
-        return _seasonStats.TryGetValue((game, season), out var seasonStats) && seasonStats.Players.TryGetValue(id, out playerStat);
+        return _seasonStats.TryGetValue((game, season), out SeasonStatsData? seasonStats) && seasonStats.Players.TryGetValue(id, out playerStat);
     }
 
     public void OnChange(IDbCache dbCache)
     {
         var newSeasonStats = new Dictionary<(GameMode Game, int Season), SeasonStatsData>();
-        var countryNames = _loungeSettingsService.CountryNames;
-        foreach (var game in _loungeSettingsService.ValidGames)
+        IReadOnlyDictionary<string, string> countryNames = _loungeSettingsService.CountryNames;
+        foreach (GameMode game in _loungeSettingsService.ValidGames)
         {
-            var seasons = _loungeSettingsService.ValidSeasons[game];
-            var registrations = dbCache.PlayerGameRegistrations[game.GetRegistrationGameMode()];
+            IReadOnlyList<int> seasons = _loungeSettingsService.ValidSeasons[game];
+            Dictionary<int, PlayerGameRegistration> registrations = dbCache.PlayerGameRegistrations[game.GetRegistrationGameMode()];
 
             foreach (var season in seasons)
             {
-                var key = (game, season);
-                var seasonData = dbCache.PlayerSeasonData.GetValueOrDefault(key);
+                (GameMode game, int season) key = (game, season);
+                Dictionary<int, PlayerSeasonData>? seasonData = dbCache.PlayerSeasonData.GetValueOrDefault(key);
 
                 var sqMultiplier = _loungeSettingsService.SquadQueueMultipliers[game][season];
                 var playerLookup = new Dictionary<int, PlayerLeaderboardData>();
@@ -69,8 +70,8 @@ public class PlayerStatsCache : IPlayerStatCache, IDbCacheUpdateSubscriber
                 var countryCodes = new HashSet<string>();
                 foreach (var playerId in registrations.Keys)
                 {
-                    var player = dbCache.Players[playerId];
-                    var psd = seasonData?.GetValueOrDefault(playerId);
+                    Player player = dbCache.Players[playerId];
+                    PlayerSeasonData? psd = seasonData?.GetValueOrDefault(playerId);
                     var eventsList = new List<PlayerEventData>();
                     playerEventsLookup[playerId] = eventsList;
                     playerLookup[playerId] = new(playerId, player.Name, player.RegistryId ?? -1, player.DiscordId, player.RegistryId, player.CountryCode, player.SwitchFc, player.IsHidden, psd?.Mmr, psd?.MaxMmr, eventsList);
@@ -79,7 +80,7 @@ public class PlayerStatsCache : IPlayerStatCache, IDbCacheUpdateSubscriber
                 }
 
                 var tablesLookup = new Dictionary<int, EventData>();
-                foreach (var table in dbCache.Tables.Values
+                foreach (Table? table in dbCache.Tables.Values
                     .Where(v => v.Season == season && v.Game == game && v.VerifiedOn != null && v.DeletedOn == null))
                 {
                     var tableScores = dbCache.TableScores.GetValueOrDefault(table.Id)?.Values?.ToList();
@@ -95,7 +96,7 @@ public class PlayerStatsCache : IPlayerStatCache, IDbCacheUpdateSubscriber
 
                     var formatMultiplier = string.Equals(table.Tier, "SQ", StringComparison.OrdinalIgnoreCase) ? sqMultiplier : 1;
 
-                    foreach (var tableScore in tableScores)
+                    foreach (TableScore? tableScore in tableScores)
                     {
                         var multiplier = tableScore.Multiplier * formatMultiplier;
                         var mmrDelta = tableScore.NewMmr!.Value - tableScore.PrevMmr!.Value;
@@ -114,13 +115,13 @@ public class PlayerStatsCache : IPlayerStatCache, IDbCacheUpdateSubscriber
                 foreach (var playerId in playerLookup.Keys)
                 {
                     var sortedEventsList = playerEventsLookup[playerId].OrderByDescending(e => tablesLookup[e.TableId].VerifiedOn).ToList();
-                    var updated = playerLookup[playerId].WithUpdatedEvents(sortedEventsList);
+                    PlayerLeaderboardData updated = playerLookup[playerId].WithUpdatedEvents(sortedEventsList);
 
                     // Compute earliest registration date across all games for this player
                     DateTime? minRegisteredOn = null;
-                    foreach (var gameRegistrations in dbCache.PlayerGameRegistrations.Values)
+                    foreach (Dictionary<int, PlayerGameRegistration> gameRegistrations in dbCache.PlayerGameRegistrations.Values)
                     {
-                        if (gameRegistrations.TryGetValue(playerId, out var reg))
+                        if (gameRegistrations.TryGetValue(playerId, out PlayerGameRegistration? reg))
                         {
                             if (minRegisteredOn is null || reg.RegisteredOn < minRegisteredOn)
                                 minRegisteredOn = reg.RegisteredOn;
@@ -131,7 +132,7 @@ public class PlayerStatsCache : IPlayerStatCache, IDbCacheUpdateSubscriber
                     playerLookup[playerId] = updated;
                 }
 
-                var playersSortedByMmr = playerLookup.Values
+                IOrderedEnumerable<PlayerLeaderboardData> playersSortedByMmr = playerLookup.Values
                     .OrderByDescending(s => s.HasEvents)
                     .ThenByDescending(s => s.Mmr)
                     .ThenBy(s => s.Name);
@@ -139,7 +140,7 @@ public class PlayerStatsCache : IPlayerStatCache, IDbCacheUpdateSubscriber
                 int prev = -1;
                 int? prevMmr = -1;
                 int rank = 1;
-                foreach (var playerData in playersSortedByMmr)
+                foreach (PlayerLeaderboardData? playerData in playersSortedByMmr)
                 {
                     int? mmr = playerData.Mmr;
                     int actualRank = mmr == prevMmr ? prev : rank;
@@ -154,9 +155,9 @@ public class PlayerStatsCache : IPlayerStatCache, IDbCacheUpdateSubscriber
                 }
 
                 // Calculate last week rank changes
-                var oneWeekAgo = DateTime.UtcNow.AddDays(-7);
-                var playersWithLastWeekRanks = CalculateLastWeekRankChanges(playerLookup, tablesLookup, playerEventsLookup, oneWeekAgo);
-                
+                DateTime oneWeekAgo = DateTime.UtcNow.AddDays(-7);
+                Dictionary<int, PlayerLeaderboardData> playersWithLastWeekRanks = CalculateLastWeekRankChanges(playerLookup, tablesLookup, playerEventsLookup, oneWeekAgo);
+
                 newSeasonStats[key] = new SeasonStatsData(countryCodes, playersWithLastWeekRanks, []);
             }
         }
@@ -207,61 +208,61 @@ public class PlayerStatsCache : IPlayerStatCache, IDbCacheUpdateSubscriber
     {
         // Step 1: Calculate MMR state one week ago for each player
         var playersOneWeekAgo = new Dictionary<int, (int? Mmr, bool HasEvents, bool IsHidden)>();
-        
-        foreach (var (playerId, playerData) in currentPlayerLookup)
+
+        foreach ((int playerId, PlayerLeaderboardData? playerData) in currentPlayerLookup)
         {
             // Start with current MMR and work backwards
             int? mmrOneWeekAgo = playerData.Mmr;
             bool hadEventsOneWeekAgo = false;
-            
+
             // Subtract MMR deltas from events that happened in the last week
-            var eventsInLastWeek = playerEventsLookup[playerId]
+            IOrderedEnumerable<PlayerEventData> eventsInLastWeek = playerEventsLookup[playerId]
                 .Where(e => tablesLookup[e.TableId].VerifiedOn >= oneWeekAgo)
                 .OrderBy(e => tablesLookup[e.TableId].VerifiedOn);
-            
-            foreach (var eventData in eventsInLastWeek)
+
+            foreach (PlayerEventData? eventData in eventsInLastWeek)
             {
                 if (mmrOneWeekAgo.HasValue)
                 {
                     mmrOneWeekAgo -= eventData.MmrDelta;
                 }
             }
-            
+
             // Check if player had any events before one week ago
             hadEventsOneWeekAgo = playerEventsLookup[playerId]
                 .Any(e => tablesLookup[e.TableId].VerifiedOn < oneWeekAgo);
-            
+
             // If they had no events before one week ago, they shouldn't be ranked
             if (!hadEventsOneWeekAgo)
             {
                 mmrOneWeekAgo = null;
             }
-            
+
             playersOneWeekAgo[playerId] = (mmrOneWeekAgo, hadEventsOneWeekAgo || eventsInLastWeek.Any(), playerData.IsHidden);
         }
-        
+
         // Step 2: Calculate ranks one week ago (only for players who had events and aren't hidden)
         var rankedPlayersOneWeekAgo = playersOneWeekAgo
             .Where(kvp => kvp.Value.HasEvents && !kvp.Value.IsHidden && kvp.Value.Mmr.HasValue)
             .OrderByDescending(kvp => kvp.Value.Mmr)
             .ThenBy(kvp => currentPlayerLookup[kvp.Key].Name)
             .ToList();
-        
+
         var ranksOneWeekAgo = new Dictionary<int, int>();
         int prevRankOneWeekAgo = -1;
         int? prevMmrOneWeekAgo = -1;
         int rankOneWeekAgo = 1;
-        
-        foreach (var (playerId, (mmr, _, _)) in rankedPlayersOneWeekAgo)
+
+        foreach ((int playerId, (int? mmr, bool _, bool _)) in rankedPlayersOneWeekAgo)
         {
             int actualRankOneWeekAgo = mmr == prevMmrOneWeekAgo ? prevRankOneWeekAgo : rankOneWeekAgo;
             ranksOneWeekAgo[playerId] = actualRankOneWeekAgo;
-            
+
             prevRankOneWeekAgo = actualRankOneWeekAgo;
             prevMmrOneWeekAgo = mmr;
             rankOneWeekAgo++;
         }
-        
+
         // Step 3: Calculate current ranks for only those players who were ranked a week ago
         var eligiblePlayerIds = ranksOneWeekAgo.Keys.ToHashSet();
         var currentEligiblePlayers = currentPlayerLookup.Values
@@ -269,38 +270,38 @@ public class PlayerStatsCache : IPlayerStatCache, IDbCacheUpdateSubscriber
             .OrderByDescending(p => p.Mmr)
             .ThenBy(p => p.Name)
             .ToList();
-        
+
         var currentRanksForEligible = new Dictionary<int, int>();
         int prevCurrentRank = -1;
         int? prevCurrentMmr = -1;
         int currentRank = 1;
-        
-        foreach (var playerData in currentEligiblePlayers)
+
+        foreach (PlayerLeaderboardData? playerData in currentEligiblePlayers)
         {
             int actualCurrentRank = playerData.Mmr == prevCurrentMmr ? prevCurrentRank : currentRank;
             currentRanksForEligible[playerData.Id] = actualCurrentRank;
-            
+
             prevCurrentRank = actualCurrentRank;
             prevCurrentMmr = playerData.Mmr;
             currentRank++;
         }
-        
+
         // Step 4: Calculate rank changes and update player data
         var updatedPlayerLookup = new Dictionary<int, PlayerLeaderboardData>();
-        
-        foreach (var (playerId, playerData) in currentPlayerLookup)
+
+        foreach ((int playerId, PlayerLeaderboardData? playerData) in currentPlayerLookup)
         {
             int? rankChange = null;
-            
-            if (ranksOneWeekAgo.TryGetValue(playerId, out int oldRank) && 
+
+            if (ranksOneWeekAgo.TryGetValue(playerId, out int oldRank) &&
                 currentRanksForEligible.TryGetValue(playerId, out int newRank))
             {
                 rankChange = newRank - oldRank; // Positive = rank dropped, Negative = rank improved
             }
-            
+
             updatedPlayerLookup[playerId] = playerData with { LastWeekRankChange = rankChange };
         }
-        
+
         return updatedPlayerLookup;
     }
 }

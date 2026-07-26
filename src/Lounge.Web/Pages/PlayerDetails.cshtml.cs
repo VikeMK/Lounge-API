@@ -25,13 +25,13 @@ public class PlayerDetailsPageModel : PageModel
     public RegistrationGameMode OtherGame { get; set; }
     public required IReadOnlyList<int> ValidSeasons { get; set; }
 
-    public IActionResult OnGet(string game, int id, int? season = null, int? p=null)
+    public IActionResult OnGet(string game, int id, int? season = null, int? p = null)
     {
         // Parse the game from route parameter
-        if (!Enum.TryParse<RegistrationGameMode>(game, ignoreCase: true, out var parsedGame))
+        if (!Enum.TryParse<RegistrationGameMode>(game, ignoreCase: true, out RegistrationGameMode parsedGame))
             return NotFound();
 
-        var validSeasons = parsedGame == RegistrationGameMode.mk8dx
+        IReadOnlyList<int> validSeasons = parsedGame == RegistrationGameMode.mk8dx
             ? _loungeSettingsService.ValidSeasons[GameMode.mk8dx]
             : [.. _loungeSettingsService.ValidSeasons[GameMode.mkworld], .. _loungeSettingsService.ValidSeasons[GameMode.mkworld12p]];
 
@@ -41,7 +41,7 @@ public class PlayerDetailsPageModel : PageModel
         if (!ModelState.IsValid)
             return RedirectToPage("/PlayerDetails", new { game, id });
 
-        var gameMode = parsedGame switch
+        GameMode gameMode = parsedGame switch
         {
             RegistrationGameMode.mkworld => season switch
             {
@@ -58,7 +58,7 @@ public class PlayerDetailsPageModel : PageModel
                 throw new InvalidOperationException("Could not determine current season for game mode " + gameMode);
         }
 
-        var vm = _playerDetailsViewModelService.GetPlayerDetails(id, gameMode, season.Value);
+        PlayerDetailsViewModel? vm = _playerDetailsViewModelService.GetPlayerDetails(id, gameMode, season.Value);
         if (vm is null)
             return NotFound();
 
@@ -68,11 +68,11 @@ public class PlayerDetailsPageModel : PageModel
         // Calculate other game and registration status
         OtherGame = parsedGame == RegistrationGameMode.mk8dx ? RegistrationGameMode.mkworld : RegistrationGameMode.mk8dx;
 
-        var otherGameMode = OtherGame == RegistrationGameMode.mk8dx ? GameMode.mk8dx : GameMode.mkworld;
+        GameMode otherGameMode = OtherGame == RegistrationGameMode.mk8dx ? GameMode.mk8dx : GameMode.mkworld;
         if (!_loungeSettingsService.ValidateCurrentGame(ref otherGameMode, out var otherSeason, out var error, allowMkWorldFallback: true))
             throw new InvalidOperationException("Could not determine other game mode season: " + error);
 
-        var otherGameDetails = _playerDetailsViewModelService.GetPlayerDetails(id, otherGameMode, otherSeason.Value);
+        PlayerDetailsViewModel? otherGameDetails = _playerDetailsViewModelService.GetPlayerDetails(id, otherGameMode, otherSeason.Value);
         OtherGameRegistered = otherGameDetails != null && otherGameDetails.PlayerId != 0;
 
         Response.Headers.CacheControl = "public, max-age=180"; // Cache for 5 minutes

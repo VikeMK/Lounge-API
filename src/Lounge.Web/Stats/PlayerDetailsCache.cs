@@ -1,4 +1,5 @@
 using Lounge.Web.Data.ChangeTracking;
+using Lounge.Web.Data.Entities;
 using Lounge.Web.Models.Enums;
 using Lounge.Web.Settings;
 using Lounge.Web.Utils;
@@ -24,7 +25,7 @@ public class PlayerDetailsCache : IPlayerDetailsCache, IDbCacheUpdateSubscriber
 
     public bool TryGetPlayerDetailsById(int playerId, GameMode game, int season, [NotNullWhen(returnValue: true)] out PlayerDetails? playerDetails)
     {
-        if (_playerDetailsLookupBySeason.TryGetValue((game, season), out var playerDetailsLookup))
+        if (_playerDetailsLookupBySeason.TryGetValue((game, season), out IReadOnlyDictionary<int, PlayerDetails>? playerDetailsLookup))
         {
             return playerDetailsLookup.TryGetValue(playerId, out playerDetails);
         }
@@ -63,10 +64,10 @@ public class PlayerDetailsCache : IPlayerDetailsCache, IDbCacheUpdateSubscriber
             .GroupBy(p => p.PlayerId)
             .ToDictionary(p => p.Key, p => p.Select(x => x.Id).ToList());
 
-        foreach (var game in _loungeSettingsService.ValidGames)
+        foreach (GameMode game in _loungeSettingsService.ValidGames)
         {
-            var seasons = _loungeSettingsService.ValidSeasons[game];
-            var registrations = dbCache.PlayerGameRegistrations[game.GetRegistrationGameMode()];
+            IReadOnlyList<int> seasons = _loungeSettingsService.ValidSeasons[game];
+            Dictionary<int, PlayerGameRegistration> registrations = dbCache.PlayerGameRegistrations[game.GetRegistrationGameMode()];
 
             foreach (var season in seasons)
             {
@@ -77,7 +78,7 @@ public class PlayerDetailsCache : IPlayerDetailsCache, IDbCacheUpdateSubscriber
 
                 var tableScoresByPlayer = dbCache.TableScores.Values
                     .SelectMany(s => s.Values)
-                    .Where(p => dbCache.Tables.TryGetValue(p.TableId, out var table) && table.Season == season && table.Game == game)
+                    .Where(p => dbCache.Tables.TryGetValue(p.TableId, out Table? table) && table.Season == season && table.Game == game)
                     .GroupBy(p => p.PlayerId)
                     .ToDictionary(p => p.Key, p => p.Select(x => x.TableId).ToList());
 
@@ -108,7 +109,7 @@ public class PlayerDetailsCache : IPlayerDetailsCache, IDbCacheUpdateSubscriber
         var playerDiscordsToId = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var playerFCsToId = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
-        foreach ((var playerId, var player) in dbCache.Players)
+        foreach ((var playerId, Player? player) in dbCache.Players)
         {
             playerNamesToId[player.NormalizedName] = playerId;
 

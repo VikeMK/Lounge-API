@@ -1,6 +1,7 @@
 ﻿using Lounge.Web.MkcRegistry.Contracts;
 using Microsoft.Extensions.Logging;
 using System;
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
@@ -21,13 +22,13 @@ public class MkcRegistryApi : IMkcRegistryApi
 
     public async Task<MkcRegistryData> GetPlayerRegistryDataAsync(int registryId)
     {
-        var client = _httpClientFactory.CreateClient("WithRedirects");
+        HttpClient client = _httpClientFactory.CreateClient("WithRedirects");
         var url = $"https://mkcentral.com/api/registry/players/{registryId}/lounge";
-        var resp = await client.GetAsync(url);
+        HttpResponseMessage resp = await client.GetAsync(url);
         if (resp.StatusCode == HttpStatusCode.OK)
         {
-            var contentStream = await resp.Content.ReadAsStreamAsync();
-            var registryData = await JsonSerializer.DeserializeAsync<MkcRegistryData>(contentStream) 
+            Stream contentStream = await resp.Content.ReadAsStreamAsync();
+            MkcRegistryData registryData = await JsonSerializer.DeserializeAsync<MkcRegistryData>(contentStream)
                 ?? throw new Exception("Got null when deserializing player registry data");
             return registryData;
         }
