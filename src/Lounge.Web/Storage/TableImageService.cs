@@ -16,7 +16,7 @@ public class TableImageService : ITableImageService
 
     public TableImageService(IConfiguration configuration)
     {
-        this._azureStorageConnectionString = configuration.GetConnectionString(AzureStorageConnectionStringKey)!;
+        _azureStorageConnectionString = configuration.GetConnectionString(AzureStorageConnectionStringKey)!;
     }
 
     public async Task UploadTableImageAsync(int tableId, byte[] image)
@@ -48,7 +48,7 @@ public class TableImageService : ITableImageService
 
     private async Task<BlobClient> GetBlobClientAsync(int tableId, CancellationToken cancellationToken = default)
     {
-        var blobServiceClient = new BlobServiceClient(this._azureStorageConnectionString);
+        var blobServiceClient = new BlobServiceClient(_azureStorageConnectionString);
         BlobContainerClient blobContainerClient = blobServiceClient.GetBlobContainerClient(TableImageContainer);
 
         await blobContainerClient.CreateIfNotExistsAsync(PublicAccessType.Blob, cancellationToken: cancellationToken).ConfigureAwait(false);

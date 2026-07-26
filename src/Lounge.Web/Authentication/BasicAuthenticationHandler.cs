@@ -45,9 +45,9 @@ public class BasicAuthenticationHandler : AuthenticationHandler<AuthenticationSc
             var username = credentials[0];
             var password = credentials[1];
 
-            var usernameMatch = string.Equals(username, this._apiUsername, StringComparison.Ordinal);
-            var primaryPasswordMatch = !string.IsNullOrWhiteSpace(this._apiPassword) && string.Equals(password, this._apiPassword, StringComparison.Ordinal);
-            var secondaryPasswordMatch = !string.IsNullOrWhiteSpace(this._apiSecondaryPassword) && string.Equals(password, this._apiSecondaryPassword, StringComparison.Ordinal);
+            var usernameMatch = string.Equals(username, _apiUsername, StringComparison.Ordinal);
+            var primaryPasswordMatch = !string.IsNullOrWhiteSpace(_apiPassword) && string.Equals(password, _apiPassword, StringComparison.Ordinal);
+            var secondaryPasswordMatch = !string.IsNullOrWhiteSpace(_apiSecondaryPassword) && string.Equals(password, _apiSecondaryPassword, StringComparison.Ordinal);
             var passwordMatch = primaryPasswordMatch || secondaryPasswordMatch;
 
             if (usernameMatch && passwordMatch)

@@ -84,9 +84,9 @@ public record PlayerLeaderboardData(
         // Rebuild using the convenience constructor to recalc derived averages; preserve AccountCreationDateUtc and LastWeekRankChange and OverallRank
         var updated = new PlayerLeaderboardData(Id, Name, MkcId, DiscordId, RegistryId, CountryCode, SwitchFc, IsHidden, Mmr, MaxMmr, Events, OverallRank)
         {
-            AccountCreationDateUtc = this.AccountCreationDateUtc,
-            LastWeekRankChange = this.LastWeekRankChange,
-            OverallRank = this.OverallRank
+            AccountCreationDateUtc = AccountCreationDateUtc,
+            LastWeekRankChange = LastWeekRankChange,
+            OverallRank = OverallRank
         };
         return updated;
     }

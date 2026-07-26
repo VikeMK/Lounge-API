@@ -15,7 +15,7 @@ public class ApplicationDbContext : DbContext
     public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, ILoungeSettingsService loungeSettingsOptions)
         : base(options)
     {
-        this._loungeSettingsService = loungeSettingsOptions;
+        _loungeSettingsService = loungeSettingsOptions;
     }
 
     public DbSet<Player> Players => Set<Player>();
