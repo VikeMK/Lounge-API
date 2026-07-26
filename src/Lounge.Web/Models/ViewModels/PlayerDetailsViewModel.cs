@@ -106,7 +106,7 @@ namespace Lounge.Web.Models.ViewModels
         public required List<NameChange> NameHistory { get; init; }
 
         [JsonIgnore]
-        public Rank RankData { get; init; }
+        public required Rank RankData { get; init; }
 
         public string Rank => RankData!.Name;
 
@@ -139,8 +139,8 @@ namespace Lounge.Web.Models.ViewModels
                         NoSQAverageScore = g.Where(e => !string.Equals(e.Tier, "SQ", StringComparison.OrdinalIgnoreCase)).Average(e => (int?)e.Score),
                         AverageLastTen = g.Take(10).Average(e => (int?)e.Score),
                         NoSQAverageLastTen = g.Where(e => !string.Equals(e.Tier, "SQ", StringComparison.OrdinalIgnoreCase)).Take(10).Average(e => (int?)e.Score),
-                        PartnerAverage = g.SelectMany(p => p.PartnerScores ?? Array.Empty<int>()).Cast<int?>().Average(),
-                        NoSQPartnerAverage = g.Where(e => !string.Equals(e.Tier, "SQ", StringComparison.OrdinalIgnoreCase)).SelectMany(p => p.PartnerScores ?? Array.Empty<int>()).Cast<int?>().Average(),
+                        PartnerAverage = g.SelectMany(p => p.PartnerScores ?? []).Cast<int?>().Average(),
+                        NoSQPartnerAverage = g.Where(e => !string.Equals(e.Tier, "SQ", StringComparison.OrdinalIgnoreCase)).SelectMany(p => p.PartnerScores ?? []).Cast<int?>().Average(),
                     }
                 );
 

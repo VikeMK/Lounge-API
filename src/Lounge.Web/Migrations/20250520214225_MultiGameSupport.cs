@@ -117,27 +117,27 @@ namespace Lounge.Web.Migrations
             migrationBuilder.AddPrimaryKey(
                 name: "PK_PlayerSeasonData",
                 table: "PlayerSeasonData",
-                columns: new[] { "PlayerId", "Game", "Season" });
+                columns: ["PlayerId", "Game", "Season"]);
 
             migrationBuilder.CreateIndex(
                 name: "IX_PlayerSeasonData_Game_Season_Mmr",
                 table: "PlayerSeasonData",
-                columns: new[] { "Game", "Season", "Mmr" });
+                columns: ["Game", "Season", "Mmr"]);
 
             migrationBuilder.CreateIndex(
                 name: "IX_Placements_Game_AwardedOn",
                 table: "Placements",
-                columns: new[] { "Game", "AwardedOn" });
+                columns: ["Game", "AwardedOn"]);
 
             migrationBuilder.CreateIndex(
                 name: "IX_Penalties_Game_AwardedOn",
                 table: "Penalties",
-                columns: new[] { "Game", "AwardedOn" });
+                columns: ["Game", "AwardedOn"]);
 
             migrationBuilder.CreateIndex(
                 name: "IX_Bonuses_Game_AwardedOn",
                 table: "Bonuses",
-                columns: new[] { "Game", "AwardedOn" });
+                columns: ["Game", "AwardedOn"]);
 
             foreach (var table in tablesWithChangeTracking)
                 migrationBuilder.Sql($"ALTER TABLE {table} ENABLE CHANGE_TRACKING", true);
@@ -234,12 +234,12 @@ namespace Lounge.Web.Migrations
             migrationBuilder.AddPrimaryKey(
                 name: "PK_PlayerSeasonData",
                 table: "PlayerSeasonData",
-                columns: new[] { "PlayerId", "Season" });
+                columns: ["PlayerId", "Season"]);
 
             migrationBuilder.CreateIndex(
                 name: "IX_PlayerSeasonData_Season_Mmr",
                 table: "PlayerSeasonData",
-                columns: new[] { "Season", "Mmr" });
+                columns: ["Season", "Mmr"]);
 
             migrationBuilder.CreateIndex(
                 name: "IX_Placements_AwardedOn",

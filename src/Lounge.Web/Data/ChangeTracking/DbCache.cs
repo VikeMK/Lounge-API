@@ -62,7 +62,7 @@ namespace Lounge.Web.Data.ChangeTracking
             {
                 if (!_tableScores.TryGetValue(tableScore.TableId, out var tableScoresDict))
                 {
-                    tableScoresDict = new Dictionary<int, TableScore>();
+                    tableScoresDict = [];
                     _tableScores[tableScore.TableId] = tableScoresDict;
                 }
 
@@ -72,8 +72,8 @@ namespace Lounge.Web.Data.ChangeTracking
             foreach (var penalty in penalties)
                 _penalties[penalty.Id] = penalty;
 
-            _playerGameRegistrations[RegistrationGameMode.mk8dx] = new();
-            _playerGameRegistrations[RegistrationGameMode.mkworld] = new();
+            _playerGameRegistrations[RegistrationGameMode.mk8dx] = [];
+            _playerGameRegistrations[RegistrationGameMode.mkworld] = [];
             foreach (var playerGameRegistration in playerGameRegistrations)
             {
                 var registrations = _playerGameRegistrations[playerGameRegistration.Game];
@@ -85,7 +85,7 @@ namespace Lounge.Web.Data.ChangeTracking
                 var key = (playerSeasonDataEntry.Game, playerSeasonDataEntry.Season);
                 if (!_playerSeasonData.TryGetValue(key, out var seasonData))
                 {
-                    seasonData = new Dictionary<int, PlayerSeasonData>();
+                    seasonData = [];
                     _playerSeasonData[key] = seasonData;
                 }
 
@@ -126,7 +126,7 @@ namespace Lounge.Web.Data.ChangeTracking
             {
                 if (!_tableScores.TryGetValue(tableScore.TableId, out var tableScoresDict))
                 {
-                    _tableScores[tableScore.TableId] = tableScoresDict = new Dictionary<int, TableScore>();
+                    _tableScores[tableScore.TableId] = tableScoresDict = [];
                 }
 
                 tableScoresDict[tableScore.PlayerId] = tableScore.Entity!;
@@ -139,7 +139,7 @@ namespace Lounge.Web.Data.ChangeTracking
             {
                 if (!_playerGameRegistrations.TryGetValue(registration.Game, out var registrationsDict))
                 {
-                    registrationsDict = new Dictionary<int, PlayerGameRegistration>();
+                    registrationsDict = [];
                     _playerGameRegistrations[registration.Game] = registrationsDict;
                 }
                 registrationsDict[registration.PlayerId] = registration.Entity!;
@@ -150,7 +150,7 @@ namespace Lounge.Web.Data.ChangeTracking
                 var key = (playerSeasonDataEntry.Game, playerSeasonDataEntry.Season);
                 if (!_playerSeasonData.TryGetValue(key, out var seasonData))
                 {
-                    _playerSeasonData[key] = seasonData = new Dictionary<int, PlayerSeasonData>();
+                    _playerSeasonData[key] = seasonData = [];
                 }
 
                 seasonData[playerSeasonDataEntry.PlayerId] = playerSeasonDataEntry.Entity!;

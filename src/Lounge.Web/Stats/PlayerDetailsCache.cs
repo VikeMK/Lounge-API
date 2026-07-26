@@ -12,10 +12,10 @@ namespace Lounge.Web.Stats
     public class PlayerDetailsCache : IPlayerDetailsCache, IDbCacheUpdateSubscriber
     {
         private readonly ILoungeSettingsService _loungeSettingsService;
-        private IReadOnlyDictionary<string, int> _playerIdByNameLookup = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        private IReadOnlyDictionary<string, int> _playerIdByDiscordLookup = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        private IReadOnlyDictionary<string, int> _playerIdByFCLookup = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        private IReadOnlyDictionary<(GameMode Game, int Season), IReadOnlyDictionary<int, PlayerDetails>> _playerDetailsLookupBySeason = new Dictionary<(GameMode Game, int Season), IReadOnlyDictionary<int, PlayerDetails>>();
+        private Dictionary<string, int> _playerIdByNameLookup = new(StringComparer.OrdinalIgnoreCase);
+        private Dictionary<string, int> _playerIdByDiscordLookup = new(StringComparer.OrdinalIgnoreCase);
+        private Dictionary<string, int> _playerIdByFCLookup = new(StringComparer.OrdinalIgnoreCase);
+        private Dictionary<(GameMode Game, int Season), IReadOnlyDictionary<int, PlayerDetails>> _playerDetailsLookupBySeason = [];
 
         public PlayerDetailsCache(ILoungeSettingsService loungeSettingsService)
         {

@@ -64,7 +64,7 @@ namespace Lounge.Web
 
                 c.AddSecurityRequirement(new OpenApiSecurityRequirement
                 {
-                    [new OpenApiSecurityScheme { Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Basic" } }] = new List<string>()
+                    [new OpenApiSecurityScheme { Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Basic" } }] = []
                 });
 
                 c.CustomSchemaIds(s => s.FullName);

@@ -67,31 +67,21 @@ namespace Lounge.Web.Settings
 
         public IReadOnlyDictionary<string, int> GetRanks(GameMode game, int season)
         {
-            if (_settings.Value.RanksByName[game].TryGetValue(season, out var ranks))
-            {
-                return ranks;
-            }
-            return new Dictionary<string, int>();
+            return _settings.Value.RanksByName[game].TryGetValue(season, out var ranks) ? ranks : new Dictionary<string, int>();
         }
 
         public IReadOnlyList<string> GetRecordsTierOrder(GameMode game, int season)
         {
-            if (_settings.Value.RecordsTierOrders[game].TryGetValue(season, out var tierOrder))
-            {
-                return tierOrder;
-            }
-            return Array.Empty<string>();
+            return _settings.Value.RecordsTierOrders[game].TryGetValue(season, out var tierOrder) ? tierOrder : [];
         }
 
         public IReadOnlyDictionary<string, IReadOnlyList<string>> GetDivisionsToTier(GameMode game, int season)
         {
-            if (_settings.Value.DivisionsToTier[game].TryGetValue(season, out var divisionsToTier))
-            {
-                return divisionsToTier;
-            }
-            return new Dictionary<string, IReadOnlyList<string>>();
+            return _settings.Value.DivisionsToTier[game].TryGetValue(season, out var divisionsToTier)
+                ? divisionsToTier
+                : new Dictionary<string, IReadOnlyList<string>>();
         }
-        
+
         record ParsedLoungeSettings(
             IReadOnlyDictionary<GameMode, int> CurrentSeason,
             IReadOnlyDictionary<GameMode, IReadOnlyList<int>> ValidSeasons,

@@ -9,7 +9,7 @@ namespace Lounge.Web.Models.ViewModels
         public GameMode Game { get; set; }
         public int? PlayerId { get; set; } // Only used for PlayerDetails
         public int CurrentSeason { get; set; }
-        public IReadOnlyList<int> ValidSeasons { get; set; } = new List<int>();
+        public IReadOnlyList<int> ValidSeasons { get; set; } = [];
         public Dictionary<string, object>? ExtraRouteValues { get; set; } // For additional routing needs
         
         /// <summary>

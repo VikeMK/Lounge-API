@@ -291,7 +291,7 @@ namespace Lounge.Web.Utils
             {
                 1 => "FFA",
                 2 or 3 or 4 or 6 or 8 or 12 => $"{playersPerTeam}v{playersPerTeam}",
-                int n => null,
+                _ => null,
             };
         }
     }

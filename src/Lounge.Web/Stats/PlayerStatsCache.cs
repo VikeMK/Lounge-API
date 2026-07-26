@@ -18,7 +18,7 @@ namespace Lounge.Web.Stats
 
         private readonly ILoungeSettingsService _loungeSettingsService;
 
-        private IReadOnlyDictionary<(GameMode Game, int Season), SeasonStatsData> _seasonStats = new Dictionary<(GameMode Game, int Season), SeasonStatsData>();
+        private Dictionary<(GameMode Game, int Season), SeasonStatsData> _seasonStats = [];
 
         public PlayerStatsCache(ILoungeSettingsService loungeSettingsService)
         {
@@ -28,7 +28,7 @@ namespace Lounge.Web.Stats
         public IReadOnlyList<PlayerLeaderboardData> GetAllStats(GameMode game, int season, LeaderboardSortOrder sortOrder = LeaderboardSortOrder.Mmr)
         {
             if (!_seasonStats.TryGetValue((game, season), out var seasonStats))
-                return Array.Empty<PlayerLeaderboardData>();
+                return [];
 
             if (seasonStats.PlayerSortOrders.TryGetValue(sortOrder, out var sortedStats))
                 return sortedStats;
@@ -84,6 +84,9 @@ namespace Lounge.Web.Stats
                     {
                         var tableScores = dbCache.TableScores.GetValueOrDefault(table.Id)?.Values?.ToList();
                         if (tableScores is null)
+                            continue;
+
+                        if (tableScores.Any(s => s.NewMmr is null || s.PrevMmr is null))
                             continue;
 
                         var numPlayers = tableScores.Count;
@@ -154,14 +157,14 @@ namespace Lounge.Web.Stats
                     var oneWeekAgo = DateTime.UtcNow.AddDays(-7);
                     var playersWithLastWeekRanks = CalculateLastWeekRankChanges(playerLookup, tablesLookup, playerEventsLookup, oneWeekAgo);
                     
-                    newSeasonStats[key] = new SeasonStatsData(countryCodes, playersWithLastWeekRanks, new Dictionary<LeaderboardSortOrder, IReadOnlyList<PlayerLeaderboardData>>());
+                    newSeasonStats[key] = new SeasonStatsData(countryCodes, playersWithLastWeekRanks, []);
                 }
             }
 
             _seasonStats = newSeasonStats;
         }
 
-        private static IReadOnlyList<PlayerLeaderboardData> GetSortedPlayerData(IEnumerable<PlayerLeaderboardData> playerData, LeaderboardSortOrder sortOrder)
+        private static List<PlayerLeaderboardData> GetSortedPlayerData(IEnumerable<PlayerLeaderboardData> playerData, LeaderboardSortOrder sortOrder)
         {
             // filter out hidden players
             playerData = playerData.Where(p => !p.IsHidden);

@@ -247,7 +247,7 @@ namespace Lounge.Web.Controllers
                 }
                 else
                 {
-                    playerStatsEnumerable = Enumerable.Empty<PlayerLeaderboardData>();
+                    playerStatsEnumerable = [];
                 }
             }
 
@@ -391,22 +391,24 @@ namespace Lounge.Web.Controllers
 
                 if (player.CountryCode != null)
                 {
-                    if (!countryData.ContainsKey(player.CountryCode))
+                    if (!countryData.TryGetValue(player.CountryCode, out StatsViewModel.Country? value))
                     {
-                        countryData.Add(player.CountryCode, new StatsViewModel.Country
+                        value = new StatsViewModel.Country
                         {
                             PlayerTotal = 0,
                             TotalAverageMmr = 0,
                             TopSixMmr = 0,
-                            TopSixPlayers = new List<StatsViewModel.Player>()
-                        });
+                            TopSixPlayers = []
+                        };
+                        countryData.Add(player.CountryCode, value);
                     }
-                    countryData[player.CountryCode].PlayerTotal += 1;
-                    countryData[player.CountryCode].TotalAverageMmr += player.Mmr ?? 0;
-                    if (countryData[player.CountryCode].PlayerTotal <= 6)
+
+                    value.PlayerTotal += 1;
+                    value.TotalAverageMmr += player.Mmr ?? 0;
+                    if (value.PlayerTotal <= 6)
                     {
-                        countryData[player.CountryCode].TopSixMmr += player.Mmr ?? 0;
-                        countryData[player.CountryCode].TopSixPlayers.Add(new StatsViewModel.Player
+                        value.TopSixMmr += player.Mmr ?? 0;
+                        value.TopSixPlayers.Add(new StatsViewModel.Player
                         {
                             Name = player.Name,
                             Mmr = player.Mmr ?? 0
@@ -432,14 +434,9 @@ namespace Lounge.Web.Controllers
                 }
 
                 int mid = players.Count / 2;
-                if (players.Count % 2 != 0)
-                {
-                    median = players[mid].Mmr ?? 0;
-                }
-                else
-                {
-                    median = ((players[mid].Mmr ?? 0) + (players[mid - 1].Mmr ?? 0)) / 2;
-                }
+                median = players.Count % 2 != 0 
+                    ? players[mid].Mmr ?? 0 
+                    : ((players[mid].Mmr ?? 0) + (players[mid - 1].Mmr ?? 0)) / 2;
 
                 AverageMmr = mmrTotal / players.Count;
             }
@@ -460,39 +457,26 @@ namespace Lounge.Web.Controllers
                 if (table.Tier != "SQ")
                 {
                     var tableFormat = TableUtils.FormatDisplay(table.NumTeams, table.NumPlayers)!;
-                    if (!activityData.FormatData.ContainsKey(tableFormat))
-                    {
-                        activityData.FormatData[tableFormat] = 0;
-                    }
-                    activityData.FormatData[tableFormat]++;
+                    activityData.FormatData[tableFormat] = activityData.FormatData.GetValueOrDefault(tableFormat, 0) + 1;
                 }
 
                 string normalizedTime = table.CreatedOn.ToString("yyyy'-'MM'-'dd");
                 activityData.DayOfWeekActivity[table.CreatedOn.DayOfWeek.ToString()]++;
 
-                if (!activityData.DailyActivity.ContainsKey(normalizedTime))
+                if (!activityData.DailyActivity.TryGetValue(normalizedTime, out Dictionary<string, int>? currentTime))
                 {
                     var dictionary = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
                     {
                         { "Total", 0 }
                     };
-                    activityData.DailyActivity.Add(normalizedTime, dictionary);
-                }
-
-                var currentTime = activityData.DailyActivity[normalizedTime];
-                if (!currentTime.ContainsKey(table.Tier))
-                {
-                    currentTime.Add(table.Tier, 0);
+                    currentTime = dictionary;
+                    activityData.DailyActivity.Add(normalizedTime, currentTime);
                 }
 
                 currentTime["Total"]++;
-                currentTime[table.Tier]++;
+                currentTime[table.Tier] = currentTime.GetValueOrDefault(table.Tier, 0) + 1;
 
-                if (!activityData.TierActivity.ContainsKey(table.Tier))
-                {
-                    activityData.TierActivity.Add(table.Tier, 0);
-                }
-                activityData.TierActivity[table.Tier]++;
+                activityData.TierActivity[table.Tier] = activityData.TierActivity.GetValueOrDefault(table.Tier, 0) + 1;
             }
 
             Response.Headers.CacheControl = "public, max-age=600";
@@ -530,7 +514,7 @@ namespace Lounge.Web.Controllers
                 RegistryId = mkcId,
                 CountryCode = registryData.CountryCode,
                 SwitchFc = registryData.SwitchFc,
-                NameHistory = new List<NameChange> { new NameChange { Name = name, NormalizedName = normalizedName, ChangedOn = DateTime.UtcNow } }
+                NameHistory = [new NameChange { Name = name, NormalizedName = normalizedName, ChangedOn = DateTime.UtcNow }]
             };
 
             PlayerSeasonData? seasonData = null;
@@ -1034,10 +1018,9 @@ namespace Lounge.Web.Controllers
                                 var roomAverage = roomMmrs.Values.Average();
                                 foreach (var playerId in missingMmrs)
                                 {
-                                    if (placementsFromPreseason.TryGetValue(playerId, out var placementMmr))
-                                        roomMmrs[playerId] = placementMmr;
-                                    else
-                                        roomMmrs[playerId] = (int)Math.Round(roomAverage);
+                                    roomMmrs[playerId] = placementsFromPreseason.TryGetValue(playerId, out var placementMmr) 
+                                        ? placementMmr 
+                                        : (int)Math.Round(roomAverage);
                                 }
                             }
 
@@ -1079,11 +1062,11 @@ namespace Lounge.Web.Controllers
                             Debug.Assert(false);
                             var changes = tableMmrChanges[evt.EntityId];
                             var mmrDict = changes.Count == 12 ? mmrs12P : mmrs24P;
-                            foreach (var change in changes)
+                            foreach (var (playerId, prevMmr, newMmr) in changes)
                             {
-                                var diff = change.NewMmr - change.PrevMmr;
-                                var newMmr = Math.Max(mmrDict[change.PlayerId] - diff, 0);
-                                mmrDict[change.PlayerId] = newMmr;
+                                var diff = newMmr - prevMmr;
+                                var revertedMmr = Math.Max(mmrDict[playerId] - diff, 0);
+                                mmrDict[playerId] = revertedMmr;
                             }
                             break;
                         }
@@ -1106,11 +1089,11 @@ namespace Lounge.Web.Controllers
                     case SimulationEventType.BonusDelete:
                         {
                             Debug.Assert(false);
-                            var change = bonusMmrChanges[evt.EntityId];
-                            var mmrDict = change.Is12P ? mmrs12P : mmrs24P;
-                            var diff = change.NewMmr - change.PrevMmr;
-                            var newMmr = Math.Max(mmrDict[change.PlayerId] - diff, 0);
-                            mmrDict[change.PlayerId] = newMmr;
+                            var (is12P, playerId, prevMmr, newMmr) = bonusMmrChanges[evt.EntityId];
+                            var mmrDict = is12P ? mmrs12P : mmrs24P;
+                            var diff = newMmr - prevMmr;
+                            var revertedMmr = Math.Max(mmrDict[playerId] - diff, 0);
+                            mmrDict[playerId] = revertedMmr;
                             break;
                         }
                     case SimulationEventType.PenaltyCreate:
@@ -1140,15 +1123,15 @@ namespace Lounge.Web.Controllers
                     case SimulationEventType.PenaltyDelete:
                         {
                             Debug.Assert(false);
-                            var change = penaltyMmrChanges[evt.EntityId];
-                            var mmrDict = change.Is12P ? mmrs12P : mmrs24P;
-                            var diff = change.NewMmr - change.PrevMmr;
+                            var (is12P, playerId, prevMmr, newMmr) = penaltyMmrChanges[evt.EntityId];
+                            var mmrDict = is12P ? mmrs12P : mmrs24P;
+                            var diff = newMmr - prevMmr;
                             if (diff == 0)
                                 break;
 
-                            var newMmr = change.PrevMmr - diff;
-                            Debug.Assert(newMmr >= 0);
-                            mmrDict[change.PlayerId] = newMmr;
+                            var revertedMmr = prevMmr - diff;
+                            Debug.Assert(revertedMmr >= 0);
+                            mmrDict[playerId] = revertedMmr;
                             break;
                         }
                     case SimulationEventType.PlacementCreate:
@@ -1239,9 +1222,9 @@ namespace Lounge.Web.Controllers
 
         public class MkWorldSimulationViewModel
         {
-            public List<PlayerWithNoTableData> MmrsWithNoTables { get; set; }
-            public List<PlayerData> Mmrs12P { get; set; }
-            public List<PlayerData> Mmrs24P { get; set; }
+            public required List<PlayerWithNoTableData> MmrsWithNoTables { get; set; }
+            public required List<PlayerData> Mmrs12P { get; set; }
+            public required List<PlayerData> Mmrs24P { get; set; }
 
             public record PlayerWithNoTableData(int PlayerId, string PlayerName, int Mmr);
             public record PlayerData(int PlayerId, string PlayerName, int Mmr, int EventsPlayed, DateTime LastPlayed);

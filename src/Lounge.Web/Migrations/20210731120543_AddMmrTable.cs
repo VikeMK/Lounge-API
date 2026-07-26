@@ -37,7 +37,7 @@ namespace Lounge.Web.Migrations
             migrationBuilder.CreateIndex(
                 name: "IX_PlayerSeasonData_Season_Mmr",
                 table: "PlayerSeasonData",
-                columns: new[] { "Season", "Mmr" });
+                columns: ["Season", "Mmr"]);
         }
 
         protected override void Down(MigrationBuilder migrationBuilder)

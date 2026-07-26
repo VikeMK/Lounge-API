@@ -15,7 +15,7 @@ namespace Lounge.Web.Stats
         public record TierRecords(IReadOnlyDictionary<int, FormatRecord> TeamCounts);
         public record SeasonRecords(IReadOnlyDictionary<string, TierRecords> Tiers);
 
-        private IReadOnlyDictionary<(GameMode Game, int Season), SeasonRecords> _resultsBySeason = new Dictionary<(GameMode Game, int Season), SeasonRecords>();
+        private Dictionary<(GameMode Game, int Season), SeasonRecords> _resultsBySeason = [];
 
         public SeasonRecords GetRecords(GameMode game, int season)
         {
