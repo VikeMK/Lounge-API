@@ -23,7 +23,7 @@ namespace Lounge.Web.Controllers
 
         public PenaltyRequestsController(ApplicationDbContext context)
         {
-            _context = context ?? throw new ArgumentNullException(nameof(context));
+            _context = context;
         }
 
         [HttpGet]

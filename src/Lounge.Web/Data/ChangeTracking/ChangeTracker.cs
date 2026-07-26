@@ -13,7 +13,7 @@ namespace Lounge.Web.Data.ChangeTracking
 
         public ChangeTracker(ApplicationDbContext context)
         {
-            _context = context ?? throw new ArgumentNullException(nameof(context));
+            _context = context;
         }
 
         public async Task<long> GetCurrentSynchronizationVersionAsync() =>

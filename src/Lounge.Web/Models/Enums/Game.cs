@@ -28,8 +28,6 @@ namespace Lounge.Web.Models.Enums
 
     public static class GameExtensions
     {
-        //private static readonly string[] GameModeIds = { "mk8dx", "mkworld", "mkworld12p", "mkworld24p" };
-
         public static string GetStringId(this GameMode gameMode)
         {
             return gameMode switch

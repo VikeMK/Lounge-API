@@ -18,9 +18,9 @@ namespace Lounge.Web.Models.ViewModels
             DeletedOn = deletedOn;
             NumTeams = numTeams;
             NumPlayers = numPlayers;
-            Url = url ?? throw new ArgumentNullException(nameof(url));
-            Tier = tier?.ToUpperInvariant() ?? throw new ArgumentNullException(nameof(tier));
-            Teams = teams ?? throw new ArgumentNullException(nameof(teams));
+            Url = url;
+            Tier = tier.ToUpperInvariant();
+            Teams = teams;
             TableMessageId = tableMessageId;
             UpdateMessageId = updateMessageId;
             AuthorId = authorId;
@@ -68,7 +68,7 @@ namespace Lounge.Web.Models.ViewModels
         {
             public Team(int rank, List<TableScore> scores)
             {
-                Scores = scores ?? throw new ArgumentNullException(nameof(scores));
+                Scores = scores;
                 Rank = rank;
             }
 
@@ -86,7 +86,7 @@ namespace Lounge.Web.Models.ViewModels
                 PrevMmr = prevMmr;
                 NewMmr = newMmr;
                 PlayerId = playerId;
-                PlayerName = playerName ?? throw new ArgumentNullException(nameof(playerName));
+                PlayerName = playerName;
                 PlayerDiscordId = playerDiscordId;
                 PlayerCountryCode = playerCountryCode;
             }

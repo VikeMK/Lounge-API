@@ -26,10 +26,10 @@ namespace Lounge.Web.Data.ChangeTracking
             IChangeTrackingSubscriber dbCache,
             IDbCache dbCacheDataSource)
         {
-            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-            _services = services ?? throw new ArgumentNullException(nameof(services));
-            _changeTrackingSubscriber = dbCache ?? throw new ArgumentNullException(nameof(dbCache));
-            _dbCache = dbCacheDataSource ?? throw new ArgumentNullException(nameof(dbCacheDataSource));
+            _logger = logger;
+            _services = services;
+            _changeTrackingSubscriber = dbCache;
+            _dbCache = dbCacheDataSource;
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)

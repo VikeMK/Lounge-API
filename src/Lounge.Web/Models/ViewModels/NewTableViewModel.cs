@@ -7,8 +7,8 @@ namespace Lounge.Web.Models.ViewModels
     {
         public NewTableViewModel(string tier, List<PlayerScore> scores)
         {
-            Tier = tier ?? throw new ArgumentNullException(nameof(tier));
-            Scores = scores ?? throw new ArgumentNullException(nameof(scores));
+            Tier = tier;
+            Scores = scores;
         }
 
         public string Tier { get; set; }
@@ -19,7 +19,7 @@ namespace Lounge.Web.Models.ViewModels
         {
             public PlayerScore(string playerName, int team, int score, double multiplier = 1)
             {
-                PlayerName = playerName ?? throw new ArgumentNullException(nameof(playerName));
+                PlayerName = playerName;
                 Team = team;
                 Score = score;
                 Multiplier = multiplier;

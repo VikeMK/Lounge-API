@@ -24,7 +24,7 @@ namespace Lounge.Web.Controllers
 
         public PenaltiesController(ApplicationDbContext context, ILoungeSettingsService loungeSettingsService)
         {
-            _context = context ?? throw new ArgumentNullException(nameof(context));
+            _context = context;
             _loungeSettingsService = loungeSettingsService;
         }
 
