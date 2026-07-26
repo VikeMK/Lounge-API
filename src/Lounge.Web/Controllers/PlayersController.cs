@@ -882,6 +882,7 @@ namespace Lounge.Web.Controllers
 
         // [HttpGet("mkworldSplitMmrSimulation")]
         // [AllowAnonymous]
+        [NonAction]
         public async Task<ActionResult<MkWorldSimulationViewModel>> SimulateMkWorldSplitMmr()
         {
             var tables = _dbCache.Tables.Values.Where(t => t.Game == GameMode.mkworld && t.Season == 1).ToList();

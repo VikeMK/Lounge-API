@@ -16,8 +16,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
-using Microsoft.OpenApi.Models;
-using System.Collections.Generic;
+using Microsoft.OpenApi;
 using System.Globalization;
 using System.Net.Http;
 using System.Text.Json.Serialization;
@@ -62,9 +61,9 @@ namespace Lounge.Web
                     Type = SecuritySchemeType.Http
                 });
 
-                c.AddSecurityRequirement(new OpenApiSecurityRequirement
+                c.AddSecurityRequirement(document => new OpenApiSecurityRequirement
                 {
-                    [new OpenApiSecurityScheme { Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Basic" } }] = []
+                    [new OpenApiSecuritySchemeReference("Basic", document)] = []
                 });
 
                 c.CustomSchemaIds(s => s.FullName);
