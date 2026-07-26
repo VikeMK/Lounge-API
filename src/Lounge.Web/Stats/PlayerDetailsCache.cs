@@ -114,10 +114,14 @@ public class PlayerDetailsCache : IPlayerDetailsCache, IDbCacheUpdateSubscriber
             playerNamesToId[player.NormalizedName] = playerId;
 
             if (player.DiscordId is string discordId)
+            {
                 playerDiscordsToId[discordId] = playerId;
+            }
 
             if (player.SwitchFc is string switchFC)
+            {
                 playerFCsToId[switchFC] = playerId;
+            }
         }
 
         _playerIdByNameLookup = playerNamesToId;

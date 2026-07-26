@@ -31,10 +31,14 @@ public class PlayerDetailsViewModelService : IPlayerDetailsViewModelService
     public PlayerDetailsViewModel? GetPlayerDetails(int playerId, GameMode game, int season)
     {
         if (!_playerStatsCache.TryGetPlayerStatsById(playerId, game, season, out PlayerLeaderboardData? playerData))
+        {
             return null;
+        }
 
         if (!_playerDetailsCache.TryGetPlayerDetailsById(playerId, game, season, out PlayerDetails? player))
+        {
             return null;
+        }
 
         var mmrChanges = new List<PlayerDetailsViewModel.MmrChange>();
 
@@ -55,7 +59,9 @@ public class PlayerDetailsViewModelService : IPlayerDetailsViewModelService
             Dictionary<int, TableScore> tableScores = _dbCache.TableScores[tableId];
             TableScore tableScore = tableScores[playerId];
             if (table.VerifiedOn is null)
+            {
                 continue;
+            }
 
             var newMmr = tableScore.NewMmr!.Value;
             var delta = newMmr - tableScore.PrevMmr!.Value;
@@ -63,7 +69,9 @@ public class PlayerDetailsViewModelService : IPlayerDetailsViewModelService
             int numTeams = table.NumTeams;
             int[] teamTotals = new int[table.NumTeams];
             foreach (TableScore score in tableScores.Values)
+            {
                 teamTotals[score.Team] += score.Score;
+            }
 
             int playerTeamTotal = teamTotals[tableScore.Team];
             Array.Sort(teamTotals);
@@ -199,7 +207,9 @@ public class PlayerDetailsViewModelService : IPlayerDetailsViewModelService
                 for (int i = 0; i < mmrChanges.Count; i++)
                 {
                     if (!changesToRemove.Contains(i))
+                    {
                         newChanges.Add(mmrChanges[i]);
+                    }
                 }
                 mmrChanges = newChanges;
             }

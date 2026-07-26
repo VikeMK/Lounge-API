@@ -12,7 +12,9 @@ public partial class MultiGameSupport : Migration
     {
         var tablesWithChangeTracking = new string[] { "Bonuses", "Penalties", "Placements", "Players", "PlayerSeasonData", "Tables", "TableScores", "NameChanges" };
         foreach (var table in tablesWithChangeTracking)
+        {
             migrationBuilder.Sql($"ALTER TABLE {table} DISABLE CHANGE_TRACKING", true);
+        }
 
         migrationBuilder.DropPrimaryKey(
             name: "PK_PlayerSeasonData",
@@ -140,7 +142,9 @@ public partial class MultiGameSupport : Migration
             columns: ["Game", "AwardedOn"]);
 
         foreach (var table in tablesWithChangeTracking)
+        {
             migrationBuilder.Sql($"ALTER TABLE {table} ENABLE CHANGE_TRACKING", true);
+        }
     }
 
     /// <inheritdoc />

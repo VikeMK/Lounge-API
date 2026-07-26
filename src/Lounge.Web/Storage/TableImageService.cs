@@ -22,26 +22,28 @@ public class TableImageService : ITableImageService
     public async Task UploadTableImageAsync(int tableId, byte[] image)
     {
         var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        BlobClient blobClient = await GetBlobClientAsync(tableId, cts.Token);
+        BlobClient blobClient = await GetBlobClientAsync(tableId, cts.Token).ConfigureAwait(false);
         using var ms = new MemoryStream(image);
-        await blobClient.UploadAsync(ms, overwrite: true, cancellationToken: cts.Token);
+        await blobClient.UploadAsync(ms, overwrite: true, cancellationToken: cts.Token).ConfigureAwait(false);
     }
 
     public async Task<Stream?> DownloadTableImageAsync(int tableId)
     {
         var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        BlobClient blobClient = await GetBlobClientAsync(tableId, cts.Token);
-        if (!await blobClient.ExistsAsync(cancellationToken: cts.Token))
+        BlobClient blobClient = await GetBlobClientAsync(tableId, cts.Token).ConfigureAwait(false);
+        if (!await blobClient.ExistsAsync(cancellationToken: cts.Token).ConfigureAwait(false))
+        {
             return null;
+        }
 
-        return await blobClient.OpenReadAsync(cancellationToken: cts.Token);
+        return await blobClient.OpenReadAsync(cancellationToken: cts.Token).ConfigureAwait(false);
     }
 
     public async Task DeleteTableImageAsync(int tableId)
     {
         var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        BlobClient blobClient = await GetBlobClientAsync(tableId, cts.Token);
-        await blobClient.DeleteIfExistsAsync(cancellationToken: cts.Token);
+        BlobClient blobClient = await GetBlobClientAsync(tableId, cts.Token).ConfigureAwait(false);
+        await blobClient.DeleteIfExistsAsync(cancellationToken: cts.Token).ConfigureAwait(false);
     }
 
     private async Task<BlobClient> GetBlobClientAsync(int tableId, CancellationToken cancellationToken = default)
@@ -49,7 +51,7 @@ public class TableImageService : ITableImageService
         var blobServiceClient = new BlobServiceClient(this._azureStorageConnectionString);
         BlobContainerClient blobContainerClient = blobServiceClient.GetBlobContainerClient(TableImageContainer);
 
-        await blobContainerClient.CreateIfNotExistsAsync(PublicAccessType.Blob, cancellationToken: cancellationToken);
+        await blobContainerClient.CreateIfNotExistsAsync(PublicAccessType.Blob, cancellationToken: cancellationToken).ConfigureAwait(false);
         return blobContainerClient.GetBlobClient($"{tableId}.png");
     }
 }

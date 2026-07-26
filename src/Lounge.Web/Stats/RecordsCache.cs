@@ -20,7 +20,9 @@ public class RecordsCache : IDbCacheUpdateSubscriber, IRecordsCache
     public SeasonRecords GetRecords(GameMode game, int season)
     {
         if (_resultsBySeason.TryGetValue((game, season), out SeasonRecords? results))
+        {
             return results;
+        }
 
         return new SeasonRecords(new Dictionary<string, TierRecords>(StringComparer.OrdinalIgnoreCase));
     }

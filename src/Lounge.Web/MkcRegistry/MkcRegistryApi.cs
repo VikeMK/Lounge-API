@@ -24,11 +24,11 @@ public class MkcRegistryApi : IMkcRegistryApi
     {
         HttpClient client = _httpClientFactory.CreateClient("WithRedirects");
         var url = $"https://mkcentral.com/api/registry/players/{registryId}/lounge";
-        HttpResponseMessage resp = await client.GetAsync(url);
+        HttpResponseMessage resp = await client.GetAsync(url).ConfigureAwait(false);
         if (resp.StatusCode == HttpStatusCode.OK)
         {
-            Stream contentStream = await resp.Content.ReadAsStreamAsync();
-            MkcRegistryData registryData = await JsonSerializer.DeserializeAsync<MkcRegistryData>(contentStream)
+            Stream contentStream = await resp.Content.ReadAsStreamAsync().ConfigureAwait(false);
+            MkcRegistryData registryData = await JsonSerializer.DeserializeAsync<MkcRegistryData>(contentStream).ConfigureAwait(false)
                 ?? throw new Exception("Got null when deserializing player registry data");
             return registryData;
         }

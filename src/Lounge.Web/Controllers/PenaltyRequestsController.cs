@@ -31,7 +31,7 @@ public class PenaltyRequestsController : ControllerBase
             .AsNoTracking()
             .Where(r => r.Id == id)
             .Select(r => new { PenaltyRequest = r, PlayerName = r.Player.Name, ReporterName = r.Reporter == null ? string.Empty : r.Reporter.Name })
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync().ConfigureAwait(false);
 
         if (requestData is null)
         {
@@ -39,7 +39,9 @@ public class PenaltyRequestsController : ControllerBase
         }
 
         if (requestData.PenaltyRequest.Game.GetRegistrationGameMode() != game.GetRegistrationGameMode())
+        {
             return BadRequest("Table game mode does not match");
+        }
 
         return PenaltyRequestUtils.GetPenaltyRequestDetails(requestData.PenaltyRequest, requestData.PlayerName, requestData.ReporterName);
     }
@@ -51,7 +53,7 @@ public class PenaltyRequestsController : ControllerBase
             .AsNoTracking()
             .Where(r => r.Game == game)
             .Select(r => new { PenaltyRequest = r, PlayerName = r.Player.Name, ReporterName = r.Reporter == null ? string.Empty : r.Reporter.Name })
-            .ToArrayAsync();
+            .ToArrayAsync().ConfigureAwait(false);
 
         if (requestsData is null)
         {
@@ -69,30 +71,38 @@ public class PenaltyRequestsController : ControllerBase
             .Select(pgr => pgr.Player)
             .Where(p => p.NormalizedName == PlayerUtils.NormalizeName(playerName))
             .Select(p => new { p.Id, p.Name })
-            .SingleOrDefaultAsync();
+            .SingleOrDefaultAsync().ConfigureAwait(false);
 
         if (player is null)
+        {
             return NotFound();
+        }
 
         var reporter = await _context.PlayerGameRegistrations
             .Where(pgr => pgr.Game == game.GetRegistrationGameMode())
             .Select(pgr => pgr.Player)
             .Where(p => p.NormalizedName == PlayerUtils.NormalizeName(reporterName))
             .Select(p => new { p.Id, p.Name })
-            .SingleOrDefaultAsync();
+            .SingleOrDefaultAsync().ConfigureAwait(false);
 
         if (reporter is null)
+        {
             return NotFound();
+        }
 
         Table? table = await _context.Tables
             .Where(t => t.Id == tableID)
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync().ConfigureAwait(false);
 
         if (table is null)
+        {
             return NotFound();
+        }
 
         if (table.Game.GetRegistrationGameMode() != game.GetRegistrationGameMode())
+        {
             return BadRequest("Table game mode does not match");
+        }
 
         PenaltyRequest request = new()
         {
@@ -105,7 +115,7 @@ public class PenaltyRequestsController : ControllerBase
         };
 
         _context.PenaltyRequests.Add(request);
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync().ConfigureAwait(false);
 
         return CreatedAtAction(nameof(GetPenaltyRequest), new { id = request.Id }, PenaltyRequestUtils.GetPenaltyRequestDetails(request, player.Name, reporter.Name));
 
@@ -117,16 +127,20 @@ public class PenaltyRequestsController : ControllerBase
         var requestData = await _context.PenaltyRequests
             .Where(r => r.Id == id)
             .Select(r => new { PenaltyRequest = r })
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync().ConfigureAwait(false);
 
         if (requestData is null)
+        {
             return NotFound();
+        }
 
         if (requestData.PenaltyRequest.Game.GetRegistrationGameMode() != game.GetRegistrationGameMode())
+        {
             return BadRequest("Table game mode does not match");
+        }
 
         _context.PenaltyRequests.Remove(requestData.PenaltyRequest);
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync().ConfigureAwait(false);
 
         return Ok();
     }

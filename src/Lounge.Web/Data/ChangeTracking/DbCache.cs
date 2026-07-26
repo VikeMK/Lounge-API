@@ -47,16 +47,24 @@ public class DbCache : IChangeTrackingSubscriber, IDbCache
         IEnumerable<NameChange> nameChanges)
     {
         foreach (Bonus bonus in bonuses)
+        {
             _bonuses[bonus.Id] = bonus;
+        }
 
         foreach (Placement placement in placements)
+        {
             _placements[placement.Id] = placement;
+        }
 
         foreach (Player player in players)
+        {
             _players[player.Id] = player;
+        }
 
         foreach (Table table in tables)
+        {
             _tables[table.Id] = table;
+        }
 
         foreach (TableScore tableScore in tableScores)
         {
@@ -70,7 +78,9 @@ public class DbCache : IChangeTrackingSubscriber, IDbCache
         }
 
         foreach (Penalty penalty in penalties)
+        {
             _penalties[penalty.Id] = penalty;
+        }
 
         _playerGameRegistrations[RegistrationGameMode.mk8dx] = [];
         _playerGameRegistrations[RegistrationGameMode.mkworld] = [];
@@ -93,10 +103,14 @@ public class DbCache : IChangeTrackingSubscriber, IDbCache
         }
 
         foreach (NameChange nameChange in nameChanges)
+        {
             _nameChanges[nameChange.Id] = nameChange;
+        }
 
         foreach (IDbCacheUpdateSubscriber subscriber in _subscribers)
+        {
             subscriber.OnChange(this);
+        }
     }
 
     public void HandleChanges(
@@ -111,16 +125,24 @@ public class DbCache : IChangeTrackingSubscriber, IDbCache
         List<NameChangeChange> nameChanges)
     {
         foreach (BonusChange bonus in bonuses)
+        {
             _bonuses[bonus.Id] = bonus.Entity!;
+        }
 
         foreach (PlacementChange placement in placements)
+        {
             _placements[placement.Id] = placement.Entity!;
+        }
 
         foreach (PlayerChange player in players)
+        {
             _players[player.Id] = player.Entity!;
+        }
 
         foreach (TableChange table in tables)
+        {
             _tables[table.Id] = table.Entity!;
+        }
 
         foreach (TableScoreChange tableScore in tableScores)
         {
@@ -133,7 +155,9 @@ public class DbCache : IChangeTrackingSubscriber, IDbCache
         }
 
         foreach (PenaltyChange penalty in penalties)
+        {
             _penalties[penalty.Id] = penalty.Entity!;
+        }
 
         foreach (PlayerGameRegistrationChange registration in registrations)
         {
@@ -157,10 +181,14 @@ public class DbCache : IChangeTrackingSubscriber, IDbCache
         }
 
         foreach (NameChangeChange nameChange in nameChanges)
+        {
             _nameChanges[nameChange.Id] = nameChange.Entity!;
+        }
 
         foreach (IDbCacheUpdateSubscriber subscriber in _subscribers)
+        {
             subscriber.OnChange(this);
+        }
     }
 }
 

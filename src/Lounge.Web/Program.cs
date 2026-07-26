@@ -13,7 +13,7 @@ public class Program
         IHost host = CreateHostBuilder(args).Build();
 
         using IServiceScope scope = host.Services.CreateScope();
-        await SeedData.InitializeAsync(scope.ServiceProvider);
+        await SeedData.InitializeAsync(scope.ServiceProvider).ConfigureAwait(false);
 
         host.Run();
     }

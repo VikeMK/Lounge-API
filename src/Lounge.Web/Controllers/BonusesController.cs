@@ -36,10 +36,12 @@ public class BonusesController : ControllerBase
             .AsNoTracking()
             .Where(b => b.Id == id)
             .Select(b => new { Bonus = b, PlayerName = b.Player.Name })
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync().ConfigureAwait(false);
 
         if (bonusData is null)
+        {
             return NotFound();
+        }
 
         return BonusUtils.GetBonusDetails(bonusData.Bonus, bonusData.PlayerName);
     }
@@ -49,7 +51,9 @@ public class BonusesController : ControllerBase
     public async Task<ActionResult<List<BonusViewModel>>> GetBonuses(string name, GameMode game = GameMode.mk8dx, int? season = null)
     {
         if (!_loungeSettingsService.ValidateGameAndSeason(ref game, ref season, out var error, allowMkWorldFallback: false))
+        {
             return BadRequest(error);
+        }
 
         var player = await _context.PlayerGameRegistrations
             .AsNoTracking()
@@ -57,10 +61,12 @@ public class BonusesController : ControllerBase
             .Select(pgr => pgr.Player)
             .Where(p => p.NormalizedName == PlayerUtils.NormalizeName(name))
             .Select(p => new { Name = p.Name, Bonuses = p.Bonuses.Where(b => b.Season == season && b.Game == game) })
-            .SingleOrDefaultAsync();
+            .SingleOrDefaultAsync().ConfigureAwait(false);
 
         if (player is null)
+        {
             return NotFound();
+        }
 
         return player.Bonuses.Select(b => BonusUtils.GetBonusDetails(b, b.Player.Name)).ToList();
     }
@@ -69,10 +75,14 @@ public class BonusesController : ControllerBase
     public async Task<ActionResult<BonusViewModel>> AwardBonus(string? name, int? mkcId, int amount, GameMode game = GameMode.mk8dx)
     {
         if (!_loungeSettingsService.ValidateCurrentGame(ref game, out var currentSeason, out var error, allowMkWorldFallback: false))
+        {
             return BadRequest(error);
+        }
 
         if (amount < 0)
+        {
             return BadRequest("Bonus amount must be a non-negative integer");
+        }
 
         var player = await _context.PlayerGameRegistrations
             .Where(pgr => pgr.Game == game.GetRegistrationGameMode())
@@ -86,14 +96,18 @@ public class BonusesController : ControllerBase
                 p.Name,
                 CurrentSeasonData = p.SeasonData.FirstOrDefault(s => s.Season == currentSeason && s.Game == game),
             })
-            .SingleOrDefaultAsync();
+            .SingleOrDefaultAsync().ConfigureAwait(false);
 
         if (player is null)
+        {
             return NotFound();
+        }
 
         PlayerSeasonData? seasonData = player.CurrentSeasonData;
         if (seasonData is null)
+        {
             return BadRequest("Player has not been placed yet, so bonus can't be given");
+        }
 
         int prevMmr = seasonData.Mmr;
         var newMmr = prevMmr + amount;
@@ -116,7 +130,7 @@ public class BonusesController : ControllerBase
 
         _context.Bonuses.Add(bonus);
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync().ConfigureAwait(false);
 
         return CreatedAtAction(nameof(GetBonus), new { id = bonus.Id }, BonusUtils.GetBonusDetails(bonus, player.Name));
     }
@@ -127,19 +141,25 @@ public class BonusesController : ControllerBase
         var bonusData = await _context.Bonuses
             .Where(b => b.Id == id)
             .Select(b => new { Bonus = b, SeasonData = b.Player.SeasonData.Single(s => s.Season == b.Season && s.Game == b.Game) })
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync().ConfigureAwait(false);
 
         if (bonusData is null)
+        {
             return NotFound();
+        }
 
         Bonus bonus = bonusData.Bonus;
         PlayerSeasonData seasonData = bonusData.SeasonData;
 
         if (!_loungeSettingsService.ValidateGameMatchesAndFromCurrentSeason(game, bonus.Season, bonus.Game, out var error))
+        {
             return BadRequest(error);
+        }
 
         if (bonus.DeletedOn is not null)
+        {
             return BadRequest("Bonus has already been deleted");
+        }
 
         bonus.DeletedOn = DateTime.UtcNow;
 
@@ -151,7 +171,7 @@ public class BonusesController : ControllerBase
 
         // no need to update max mmr since deleting a bonus will only cause their MMR to decrease
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync().ConfigureAwait(false);
 
         return Ok();
     }

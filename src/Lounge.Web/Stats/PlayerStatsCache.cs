@@ -29,10 +29,14 @@ public class PlayerStatsCache : IPlayerStatCache, IDbCacheUpdateSubscriber
     public IReadOnlyList<PlayerLeaderboardData> GetAllStats(GameMode game, int season, LeaderboardSortOrder sortOrder = LeaderboardSortOrder.Mmr)
     {
         if (!_seasonStats.TryGetValue((game, season), out SeasonStatsData? seasonStats))
+        {
             return [];
+        }
 
         if (seasonStats.PlayerSortOrders.TryGetValue(sortOrder, out IReadOnlyList<PlayerLeaderboardData>? sortedStats))
+        {
             return sortedStats;
+        }
 
         sortedStats = GetSortedPlayerData(seasonStats.Players.Values, sortOrder);
         seasonStats.PlayerSortOrders[sortOrder] = sortedStats;
@@ -76,7 +80,9 @@ public class PlayerStatsCache : IPlayerStatCache, IDbCacheUpdateSubscriber
                     playerEventsLookup[playerId] = eventsList;
                     playerLookup[playerId] = new(playerId, player.Name, player.RegistryId ?? -1, player.DiscordId, player.RegistryId, player.CountryCode, player.SwitchFc, player.IsHidden, psd?.Mmr, psd?.MaxMmr, eventsList);
                     if (player.CountryCode is string countryCode && countryNames.ContainsKey(countryCode))
+                    {
                         countryCodes.Add(countryCode);
+                    }
                 }
 
                 var tablesLookup = new Dictionary<int, EventData>();
@@ -85,10 +91,14 @@ public class PlayerStatsCache : IPlayerStatCache, IDbCacheUpdateSubscriber
                 {
                     var tableScores = dbCache.TableScores.GetValueOrDefault(table.Id)?.Values?.ToList();
                     if (tableScores is null)
+                    {
                         continue;
+                    }
 
                     if (tableScores.Any(s => s.NewMmr is null || s.PrevMmr is null))
+                    {
                         continue;
+                    }
 
                     var numPlayers = tableScores.Count;
                     var eventData = new EventData(table.Id, table.NumTeams, numPlayers, table.Tier, table.VerifiedOn!.Value);
@@ -124,7 +134,9 @@ public class PlayerStatsCache : IPlayerStatCache, IDbCacheUpdateSubscriber
                         if (gameRegistrations.TryGetValue(playerId, out PlayerGameRegistration? reg))
                         {
                             if (minRegisteredOn is null || reg.RegisteredOn < minRegisteredOn)
+                            {
                                 minRegisteredOn = reg.RegisteredOn;
+                            }
                         }
                     }
 
@@ -147,7 +159,9 @@ public class PlayerStatsCache : IPlayerStatCache, IDbCacheUpdateSubscriber
                     playerLookup[playerData.Id] = playerData with { OverallRank = actualRank };
 
                     if (playerData.IsHidden)
+                    {
                         continue;
+                    }
 
                     prev = actualRank;
                     prevMmr = mmr;

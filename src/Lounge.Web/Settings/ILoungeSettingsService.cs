@@ -32,7 +32,9 @@ public interface ILoungeSettingsService
         }
 
         if (allowMkWorldFallback && game == GameMode.mkworld)
+        {
             game = GameMode.mkworld24p;
+        }
 
         if (!TryGetCurrentSeason(game, out currentSeason))
         {
@@ -74,7 +76,9 @@ public interface ILoungeSettingsService
         if (season is null)
         {
             if (allowMkWorldFallback && game == GameMode.mkworld)
+            {
                 game = GameMode.mkworld24p;
+            }
 
             if (!TryGetCurrentSeason(game, out season))
             {

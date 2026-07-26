@@ -36,10 +36,12 @@ public class PenaltiesController : ControllerBase
             .AsNoTracking()
             .Where(p => p.Id == id)
             .Select(p => new { Penalty = p, PlayerName = p.Player.Name })
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync().ConfigureAwait(false);
 
         if (penaltyData is null)
+        {
             return NotFound();
+        }
 
         return PenaltyUtils.GetPenaltyDetails(penaltyData.Penalty, penaltyData.PlayerName);
     }
@@ -55,7 +57,9 @@ public class PenaltiesController : ControllerBase
         int? season = null)
     {
         if (!_loungeSettingsService.ValidateGameAndSeason(ref game, ref season, out var error, allowMkWorldFallback: false))
+        {
             return BadRequest(error);
+        }
 
         var player = await _context.PlayerGameRegistrations
             .AsNoTracking()
@@ -71,10 +75,12 @@ public class PenaltiesController : ControllerBase
                     .Where(pen => isStrike == null || pen.IsStrike == isStrike)
                     .Where(pen => from == null || pen.AwardedOn >= from)
             })
-            .SingleOrDefaultAsync();
+            .SingleOrDefaultAsync().ConfigureAwait(false);
 
         if (player is null)
+        {
             return NotFound();
+        }
 
         return player.Penalties.Select(p => PenaltyUtils.GetPenaltyDetails(p, player.Name)).ToList();
     }
@@ -83,10 +89,14 @@ public class PenaltiesController : ControllerBase
     public async Task<ActionResult<PenaltyViewModel>> Penalise(string name, int amount, bool isStrike, GameMode game = GameMode.mk8dx)
     {
         if (!_loungeSettingsService.ValidateCurrentGame(ref game, out var currentSeason, out var error, allowMkWorldFallback: false))
+        {
             return BadRequest(error);
+        }
 
         if (amount < 0)
+        {
             return BadRequest("Penalty amount must be a non-negative integer");
+        }
 
         var player = await _context.PlayerGameRegistrations
             .Where(pgr => pgr.Game == game.GetRegistrationGameMode())
@@ -98,14 +108,18 @@ public class PenaltiesController : ControllerBase
                 p.Name,
                 CurrentSeasonData = p.SeasonData.FirstOrDefault(s => s.Season == currentSeason && s.Game == game),
             })
-            .SingleOrDefaultAsync();
+            .SingleOrDefaultAsync().ConfigureAwait(false);
 
         if (player is null)
+        {
             return NotFound();
+        }
 
         PlayerSeasonData? seasonData = player.CurrentSeasonData;
         if (seasonData is null)
+        {
             return BadRequest("Player has not been placed yet, so penalty can't be given");
+        }
 
         int prevMmr = seasonData.Mmr;
         var newMmr = Math.Max(0, prevMmr - amount);
@@ -126,7 +140,7 @@ public class PenaltiesController : ControllerBase
         // no need to update max mmr, since a penalty will only ever decrease their MMR
 
         _context.Penalties.Add(penalty);
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync().ConfigureAwait(false);
 
         return CreatedAtAction(nameof(GetPenalty), new { id = penalty.Id }, PenaltyUtils.GetPenaltyDetails(penalty, player.Name));
     }
@@ -137,19 +151,25 @@ public class PenaltiesController : ControllerBase
         var penaltyData = await _context.Penalties
             .Where(p => p.Id == id)
             .Select(p => new { Penalty = p, SeasonData = p.Player.SeasonData.Single(s => s.Season == p.Season && s.Game == p.Game) })
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync().ConfigureAwait(false);
 
         if (penaltyData is null)
+        {
             return NotFound();
+        }
 
         Penalty penalty = penaltyData.Penalty;
         PlayerSeasonData seasonData = penaltyData.SeasonData;
 
         if (!_loungeSettingsService.ValidateGameMatchesAndFromCurrentSeason(game, penalty.Season, penalty.Game, out var error))
+        {
             return BadRequest(error);
+        }
 
         if (penalty.DeletedOn is not null)
+        {
             return BadRequest("Penalty has already been deleted");
+        }
 
         penalty.DeletedOn = DateTime.UtcNow;
 
@@ -163,7 +183,7 @@ public class PenaltiesController : ControllerBase
             seasonData.MaxMmr = Math.Max(maxMMR, newMmr);
         }
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync().ConfigureAwait(false);
 
         return Ok();
     }

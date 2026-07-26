@@ -31,14 +31,16 @@ public class HomeController : Controller
     [Route("TableImage/{id}.png")]
     public async Task<IActionResult> TableImage(int id)
     {
-        Table? table = await _context.Tables.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id);
+        Table? table = await _context.Tables.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id).ConfigureAwait(false);
 
         if (table is null)
+        {
             return NotFound();
+        }
 
         try
         {
-            Stream? stream = await _tableImageService.DownloadTableImageAsync(id);
+            Stream? stream = await _tableImageService.DownloadTableImageAsync(id).ConfigureAwait(false);
             if (stream is not null)
             {
                 return File(stream, "image/png");
@@ -52,7 +54,7 @@ public class HomeController : Controller
         var tableScores = await _context.TableScores
             .Where(s => s.TableId == id)
             .Select(s => new { s.Team, s.Score, s.Player.Name, s.Player.CountryCode })
-            .ToListAsync();
+            .ToListAsync().ConfigureAwait(false);
 
         var scores = new (string Player, string? CountryCode, int Score)[table.NumTeams][];
         for (int i = 0; i < table.NumTeams; i++)
@@ -64,10 +66,10 @@ public class HomeController : Controller
         }
 
         var url = TableUtils.BuildUrl(table.Tier, scores);
-        var tableImage = await TableUtils.GetImageDataAsync(url);
+        var tableImage = await TableUtils.GetImageDataAsync(url).ConfigureAwait(false);
         try
         {
-            await _tableImageService.UploadTableImageAsync(id, tableImage);
+            await _tableImageService.UploadTableImageAsync(id, tableImage).ConfigureAwait(false);
         }
         catch
         {

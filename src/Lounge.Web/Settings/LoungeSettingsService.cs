@@ -48,18 +48,26 @@ public class LoungeSettingsService : ILoungeSettingsService
     public Rank GetRank(int? mmr, GameMode game, int season)
     {
         if (!_settings.Value.MmrRanks[game].TryGetValue(season, out IReadOnlyList<(int Mmr, Rank Rank)>? mmrRanks))
+        {
             throw new Exception($"No MMR ranks configured for game {game} season {season}");
+        }
 
         if (mmr is null)
+        {
             return new Rank(Division.Placement);
+        }
 
         Rank? prev = null;
         foreach ((int rankMmr, Rank rank) in mmrRanks)
         {
             if (mmr >= rankMmr)
+            {
                 prev = rank;
+            }
             else
+            {
                 break;
+            }
         }
 
         return prev ?? throw new Exception($"No rank found for MMR {mmr} in game {game} season {season}");
@@ -150,7 +158,10 @@ public class LoungeSettingsService : ILoungeSettingsService
                 }
 
                 if (gameSettings.CurrentSeason is int currentSeasonValue)
+                {
                     currentSeason[game] = currentSeasonValue;
+                }
+
                 allValidSeasons[game] = validSeasons;
                 allRefreshDelays[game] = refreshDelays;
                 allSqMultipliers[game] = sqMultipliers;

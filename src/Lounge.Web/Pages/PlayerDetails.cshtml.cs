@@ -29,17 +29,23 @@ public class PlayerDetailsPageModel : PageModel
     {
         // Parse the game from route parameter
         if (!Enum.TryParse<RegistrationGameMode>(game, ignoreCase: true, out RegistrationGameMode parsedGame))
+        {
             return NotFound();
+        }
 
         IReadOnlyList<int> validSeasons = parsedGame == RegistrationGameMode.mk8dx
             ? _loungeSettingsService.ValidSeasons[GameMode.mk8dx]
             : [.. _loungeSettingsService.ValidSeasons[GameMode.mkworld], .. _loungeSettingsService.ValidSeasons[GameMode.mkworld12p]];
 
         if (season != null && !validSeasons.Contains(season.Value))
+        {
             ModelState.AddModelError(nameof(season), $"Invalid season {season} for game {parsedGame}");
+        }
 
         if (!ModelState.IsValid)
+        {
             return RedirectToPage("/PlayerDetails", new { game, id });
+        }
 
         GameMode gameMode = parsedGame switch
         {
@@ -55,12 +61,16 @@ public class PlayerDetailsPageModel : PageModel
         if (season == null)
         {
             if (!_loungeSettingsService.TryGetCurrentSeason(gameMode, out season))
+            {
                 throw new InvalidOperationException("Could not determine current season for game mode " + gameMode);
+            }
         }
 
         PlayerDetailsViewModel? vm = _playerDetailsViewModelService.GetPlayerDetails(id, gameMode, season.Value);
         if (vm is null)
+        {
             return NotFound();
+        }
 
         ValidSeasons = validSeasons;
         Data = vm;
@@ -70,7 +80,9 @@ public class PlayerDetailsPageModel : PageModel
 
         GameMode otherGameMode = OtherGame == RegistrationGameMode.mk8dx ? GameMode.mk8dx : GameMode.mkworld;
         if (!_loungeSettingsService.ValidateCurrentGame(ref otherGameMode, out var otherSeason, out var error, allowMkWorldFallback: true))
+        {
             throw new InvalidOperationException("Could not determine other game mode season: " + error);
+        }
 
         PlayerDetailsViewModel? otherGameDetails = _playerDetailsViewModelService.GetPlayerDetails(id, otherGameMode, otherSeason.Value);
         OtherGameRegistered = otherGameDetails != null && otherGameDetails.PlayerId != 0;

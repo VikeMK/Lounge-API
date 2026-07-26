@@ -48,28 +48,30 @@ public class PlayersController : ControllerBase
     public async Task<ActionResult<PlayerGameViewModel>> GetPlayer(string? name, int? id, int? mkcId, string? discordId, string? fc, GameMode game = GameMode.mk8dx, int? season = null)
     {
         if (!_loungeSettingsService.ValidateGameAndSeason(ref game, ref season, out var error, allowMkWorldFallback: true))
+        {
             return BadRequest(error);
+        }
 
         Player? player;
         if (id is not null)
         {
-            player = await GetGamePlayerByIdAsync(id.Value, game);
+            player = await GetGamePlayerByIdAsync(id.Value, game).ConfigureAwait(false);
         }
         else if (name is not null)
         {
-            player = await GetGamePlayerByNameAsync(name, game);
+            player = await GetGamePlayerByNameAsync(name, game).ConfigureAwait(false);
         }
         else if (mkcId is not null)
         {
-            player = await GetGamePlayerByRegistryIdAsync(mkcId.Value, game);
+            player = await GetGamePlayerByRegistryIdAsync(mkcId.Value, game).ConfigureAwait(false);
         }
         else if (discordId is not null)
         {
-            player = await GetGamePlayerByDiscordIdAsync(discordId, game);
+            player = await GetGamePlayerByDiscordIdAsync(discordId, game).ConfigureAwait(false);
         }
         else if (fc is not null)
         {
-            player = await GetGamePlayerByFriendCodeAsync(fc, game);
+            player = await GetGamePlayerByFriendCodeAsync(fc, game).ConfigureAwait(false);
         }
         else
         {
@@ -77,7 +79,9 @@ public class PlayersController : ControllerBase
         }
 
         if (player is null)
+        {
             return NotFound();
+        }
 
         PlayerSeasonData? seasonData = player.SeasonData.FirstOrDefault(s => s.Season == season && s.Game == game);
 
@@ -91,23 +95,23 @@ public class PlayersController : ControllerBase
         Player? player;
         if (id is not null)
         {
-            player = await GetPlayerByIdAsync(id.Value);
+            player = await GetPlayerByIdAsync(id.Value).ConfigureAwait(false);
         }
         else if (name is not null)
         {
-            player = await GetPlayerByNameAsync(name);
+            player = await GetPlayerByNameAsync(name).ConfigureAwait(false);
         }
         else if (mkcId is not null)
         {
-            player = await GetPlayerByRegistryIdAsync(mkcId.Value);
+            player = await GetPlayerByRegistryIdAsync(mkcId.Value).ConfigureAwait(false);
         }
         else if (discordId is not null)
         {
-            player = await GetPlayerByDiscordIdAsync(discordId);
+            player = await GetPlayerByDiscordIdAsync(discordId).ConfigureAwait(false);
         }
         else if (fc is not null)
         {
-            player = await GetPlayerByFriendCodeAsync(fc);
+            player = await GetPlayerByFriendCodeAsync(fc).ConfigureAwait(false);
         }
         else
         {
@@ -115,7 +119,9 @@ public class PlayersController : ControllerBase
         }
 
         if (player is null)
+        {
             return NotFound();
+        }
 
         return new PlayerAllGamesViewModel(player, player.GameRegistrations.Select(r => r.Game.GetStringId()).ToList());
     }
@@ -125,7 +131,9 @@ public class PlayersController : ControllerBase
     public ActionResult<PlayerDetailsViewModel> Details(string? name, int? id, string? discordId = null, string? fc = null, GameMode game = GameMode.mk8dx, int? season = null)
     {
         if (!_loungeSettingsService.ValidateGameAndSeason(ref game, ref season, out var error, allowMkWorldFallback: true))
+        {
             return BadRequest(error);
+        }
 
         int? playerId;
         if (id is int)
@@ -135,17 +143,23 @@ public class PlayersController : ControllerBase
         else if (name is not null)
         {
             if (!_playerDetailsCache.TryGetPlayerIdByName(name, out playerId))
+            {
                 return NotFound();
+            }
         }
         else if (discordId is not null)
         {
             if (!_playerDetailsCache.TryGetPlayerIdByDiscord(discordId, out playerId))
+            {
                 return NotFound();
+            }
         }
         else if (fc is not null)
         {
             if (!_playerDetailsCache.TryGetPlayerIdByFC(fc, out playerId))
+            {
                 return NotFound();
+            }
         }
         else
         {
@@ -154,7 +168,9 @@ public class PlayersController : ControllerBase
 
         PlayerDetailsViewModel? vm = _playerDetailsViewModelService.GetPlayerDetails(playerId.Value, game, season.Value);
         if (vm is null)
+        {
             return NotFound();
+        }
 
         Response.Headers.CacheControl = "public, max-age=180";
         return vm;
@@ -165,7 +181,9 @@ public class PlayersController : ControllerBase
     public ActionResult<PlayerListViewModel> Players(int? minMmr, int? maxMmr, GameMode game = GameMode.mk8dx, int? season = null)
     {
         if (!_loungeSettingsService.ValidateGameAndSeason(ref game, ref season, out var error, allowMkWorldFallback: false))
+        {
             return BadRequest(error);
+        }
 
         var players = _playerStatCache
             .GetAllStats(game, season.Value)
@@ -201,16 +219,24 @@ public class PlayersController : ControllerBase
         DateTime? maxCreationDateUtc = null)
     {
         if (!_loungeSettingsService.ValidateGameAndSeason(ref game, ref season, out var error, allowMkWorldFallback: true))
+        {
             return BadRequest(error);
+        }
 
         if (pageSize < 0)
+        {
             return BadRequest("pageSize must be non-negative");
+        }
 
         if (pageSize > 100)
+        {
             pageSize = 100;
+        }
 
         if (pageSize == 0)
+        {
             pageSize = 50;
+        }
 
         IEnumerable<PlayerLeaderboardData> playerStatsEnumerable = _playerStatCache.GetAllStats(game, season.Value, sortBy).AsEnumerable();
         if (search != null)
@@ -259,22 +285,34 @@ public class PlayersController : ControllerBase
         }
 
         if (minMmr != null)
+        {
             playerStatsEnumerable = playerStatsEnumerable.Where(p => p.Mmr != null && p.Mmr >= minMmr);
+        }
 
         if (maxMmr != null)
+        {
             playerStatsEnumerable = playerStatsEnumerable.Where(p => p.Mmr != null && p.Mmr <= maxMmr);
+        }
 
         if (minEventsPlayed != null)
+        {
             playerStatsEnumerable = playerStatsEnumerable.Where(p => p.EventsPlayed >= minEventsPlayed);
+        }
 
         if (maxEventsPlayed != null)
+        {
             playerStatsEnumerable = playerStatsEnumerable.Where(p => p.EventsPlayed <= maxEventsPlayed);
+        }
 
         if (minCreationDateUtc != null)
+        {
             playerStatsEnumerable = playerStatsEnumerable.Where(p => p.AccountCreationDateUtc != null && p.AccountCreationDateUtc >= minCreationDateUtc);
+        }
 
         if (maxCreationDateUtc != null)
+        {
             playerStatsEnumerable = playerStatsEnumerable.Where(p => p.AccountCreationDateUtc != null && p.AccountCreationDateUtc <= maxCreationDateUtc);
+        }
 
         int playerCount = 0;
         var data = new List<LeaderboardViewModel.Player>(pageSize);
@@ -325,7 +363,7 @@ public class PlayersController : ControllerBase
         List<NameChangeListViewModel.Player> nameChanges = await _context.Players
             .Where(p => p.NameChangeRequestedOn != null)
             .Select(p => new NameChangeListViewModel.Player(p.Id, p.DiscordId, p.Name, p.PendingName!, p.NameChangeRequestedOn!.Value, p.NameChangeRequestMessageId))
-            .ToListAsync();
+            .ToListAsync().ConfigureAwait(false);
 
         return new NameChangeListViewModel { Players = nameChanges };
     }
@@ -335,7 +373,9 @@ public class PlayersController : ControllerBase
     public ActionResult<StatsViewModel> Stats(GameMode game = GameMode.mk8dx, int? season = null)
     {
         if (!_loungeSettingsService.ValidateGameAndSeason(ref game, ref season, out var error, allowMkWorldFallback: true))
+        {
             return BadRequest(error);
+        }
 
         var players = _playerStatCache
             .GetAllStats(game, season.Value)
@@ -502,7 +542,7 @@ public class PlayersController : ControllerBase
     [HttpPost("create")]
     public async Task<ActionResult<PlayerViewModel>> Create(string name, int mkcId, int? mmr, GameMode? game = GameMode.mk8dx, string? discordId = null)
     {
-        MkcRegistryData registryData = await _mkcRegistryApi.GetPlayerRegistryDataAsync(mkcId);
+        MkcRegistryData registryData = await _mkcRegistryApi.GetPlayerRegistryDataAsync(mkcId).ConfigureAwait(false);
         var normalizedName = PlayerUtils.NormalizeName(name);
 
         DateTime time = DateTime.UtcNow;
@@ -525,7 +565,9 @@ public class PlayersController : ControllerBase
             if (mmr is int mmrValue)
             {
                 if (!_loungeSettingsService.ValidateCurrentGame(ref gameValue, out var currentSeason, out var error, allowMkWorldFallback: false))
+                {
                     return BadRequest(error);
+                }
 
                 seasonData = new() { Mmr = mmrValue, Game = gameValue, Season = currentSeason.Value };
                 player.SeasonData = [seasonData];
@@ -538,21 +580,27 @@ public class PlayersController : ControllerBase
 
         try
         {
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync().ConfigureAwait(false);
         }
         catch (DbUpdateException)
         {
-            var nameMatchExists = await _context.Players.AnyAsync(p => p.NormalizedName == player.NormalizedName);
+            var nameMatchExists = await _context.Players.AnyAsync(p => p.NormalizedName == player.NormalizedName).ConfigureAwait(false);
             if (nameMatchExists)
+            {
                 return BadRequest("User with that name already exists");
+            }
 
-            var mkcIdMatchExists = await _context.Players.AnyAsync(p => p.RegistryId == player.RegistryId);
+            var mkcIdMatchExists = await _context.Players.AnyAsync(p => p.RegistryId == player.RegistryId).ConfigureAwait(false);
             if (mkcIdMatchExists)
+            {
                 return BadRequest("User with that Registry ID already exists");
+            }
 
-            var discordIdMatchExists = await _context.Players.AnyAsync(p => p.DiscordId == player.DiscordId);
+            var discordIdMatchExists = await _context.Players.AnyAsync(p => p.DiscordId == player.DiscordId).ConfigureAwait(false);
             if (discordIdMatchExists)
+            {
                 return BadRequest("User with that Discord ID already exists");
+            }
 
             throw;
         }
@@ -564,14 +612,18 @@ public class PlayersController : ControllerBase
     [HttpPost("register")]
     public async Task<ActionResult<PlayerViewModel>> Register(string name, GameMode game = GameMode.mk8dx, int? mmr = null)
     {
-        Player? player = await GetPlayerByNameAsync(name);
+        Player? player = await GetPlayerByNameAsync(name).ConfigureAwait(false);
         if (player is null)
+        {
             return NotFound();
+        }
 
         RegistrationGameMode registrationGameMode = game.GetRegistrationGameMode();
 
         if (player.GameRegistrations.Any(r => r.Game == registrationGameMode))
+        {
             return BadRequest("Player is already registered for this game.");
+        }
 
         DateTime time = DateTime.UtcNow;
         _context.PlayerGameRegistrations.Add(new PlayerGameRegistration
@@ -585,7 +637,9 @@ public class PlayersController : ControllerBase
         if (mmr is int mmrValue)
         {
             if (!_loungeSettingsService.ValidateCurrentGame(ref game, out var currentSeason, out var error, allowMkWorldFallback: false))
+            {
                 return BadRequest(error);
+            }
 
             Placement placement = new() { Mmr = mmrValue, PrevMmr = null, AwardedOn = DateTime.UtcNow, PlayerId = player.Id, Season = currentSeason.Value, Game = game };
             _context.Placements.Add(placement);
@@ -594,7 +648,7 @@ public class PlayersController : ControllerBase
             _context.PlayerSeasonData.Add(seasonData);
         }
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync().ConfigureAwait(false);
 
         PlayerViewModel vm = seasonData == null ? new PlayerViewModel(player) : new PlayerGameViewModel(player, seasonData.Game, seasonData.Season, seasonData);
         return CreatedAtAction(nameof(Placement), new { name = player.Name }, vm);
@@ -603,12 +657,16 @@ public class PlayersController : ControllerBase
     [HttpPost("placement")]
     public async Task<ActionResult<PlayerGameViewModel>> Placement(string name, int mmr, GameMode game = GameMode.mk8dx, bool force = false)
     {
-        Player? player = await GetGamePlayerByNameAsync(name, game);
+        Player? player = await GetGamePlayerByNameAsync(name, game).ConfigureAwait(false);
         if (player is null)
+        {
             return NotFound();
+        }
 
         if (!_loungeSettingsService.ValidateCurrentGame(ref game, out var currentSeason, out var error, allowMkWorldFallback: false))
+        {
             return BadRequest(error);
+        }
 
         PlayerSeasonData? seasonData = player.SeasonData.FirstOrDefault(s => s.Season == currentSeason.Value && s.Game == game);
 
@@ -616,10 +674,12 @@ public class PlayersController : ControllerBase
         {
             // only look at events that have been verified and aren't deleted
             var eventsPlayed = await _context.TableScores
-                .CountAsync(s => s.PlayerId == player.Id && s.Table.VerifiedOn != null && s.Table.DeletedOn == null && s.Table.Season == currentSeason.Value && s.Table.Game == game);
+                .CountAsync(s => s.PlayerId == player.Id && s.Table.VerifiedOn != null && s.Table.DeletedOn == null && s.Table.Season == currentSeason.Value && s.Table.Game == game).ConfigureAwait(false);
 
             if (eventsPlayed > 0)
+            {
                 return BadRequest("Player already has been placed and has played a match.");
+            }
         }
 
         Placement placement = new() { Mmr = mmr, PrevMmr = seasonData?.Mmr, AwardedOn = DateTime.UtcNow, PlayerId = player.Id, Season = currentSeason.Value, Game = game };
@@ -636,7 +696,7 @@ public class PlayersController : ControllerBase
             seasonData.Mmr = mmr;
         }
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync().ConfigureAwait(false);
 
         var vm = new PlayerGameViewModel(player, seasonData.Game, seasonData.Season, seasonData);
 
@@ -646,9 +706,11 @@ public class PlayersController : ControllerBase
     [HttpPost("update/name")]
     public async Task<IActionResult> ChangeName(string name, string newName)
     {
-        Player? player = await GetPlayerByNameAsync(name);
+        Player? player = await GetPlayerByNameAsync(name).ConfigureAwait(false);
         if (player is null)
+        {
             return NotFound();
+        }
 
         player.Name = newName;
         player.NormalizedName = PlayerUtils.NormalizeName(newName);
@@ -662,13 +724,15 @@ public class PlayersController : ControllerBase
 
         try
         {
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync().ConfigureAwait(false);
         }
         catch (DbUpdateException)
         {
-            var nameMatchExists = await _context.Players.AnyAsync(p => p.NormalizedName == player.NormalizedName);
+            var nameMatchExists = await _context.Players.AnyAsync(p => p.NormalizedName == player.NormalizedName).ConfigureAwait(false);
             if (nameMatchExists)
+            {
                 return BadRequest("User with that name already exists");
+            }
 
             throw;
         }
@@ -679,26 +743,30 @@ public class PlayersController : ControllerBase
     [HttpPost("update/mkcId")]
     public async Task<IActionResult> ChangeMkcId(string name, int newMkcId)
     {
-        Player? player = await GetPlayerByNameAsync(name);
+        Player? player = await GetPlayerByNameAsync(name).ConfigureAwait(false);
         if (player is null)
+        {
             return NotFound();
+        }
 
         player.MKCId = newMkcId;
         player.RegistryId = newMkcId;
 
-        MkcRegistryData registryData = await _mkcRegistryApi.GetPlayerRegistryDataAsync(newMkcId);
+        MkcRegistryData registryData = await _mkcRegistryApi.GetPlayerRegistryDataAsync(newMkcId).ConfigureAwait(false);
         player.CountryCode = registryData.CountryCode;
         player.SwitchFc = registryData.SwitchFc;
 
         try
         {
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync().ConfigureAwait(false);
         }
         catch (DbUpdateException)
         {
-            var mkcIdMatchExists = await _context.Players.AnyAsync(p => p.RegistryId == player.RegistryId);
+            var mkcIdMatchExists = await _context.Players.AnyAsync(p => p.RegistryId == player.RegistryId).ConfigureAwait(false);
             if (mkcIdMatchExists)
+            {
                 return BadRequest("User with that Registry ID already exists");
+            }
 
             throw;
         }
@@ -709,13 +777,15 @@ public class PlayersController : ControllerBase
     [HttpPost("update/discordId")]
     public async Task<IActionResult> ChangeDiscordId(string name, string newDiscordId)
     {
-        Player? player = await GetPlayerByNameAsync(name);
+        Player? player = await GetPlayerByNameAsync(name).ConfigureAwait(false);
         if (player is null)
+        {
             return NotFound();
+        }
 
         player.DiscordId = newDiscordId;
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync().ConfigureAwait(false);
 
         return NoContent();
     }
@@ -723,13 +793,15 @@ public class PlayersController : ControllerBase
     [HttpPost("hide")]
     public async Task<IActionResult> Hide(string name)
     {
-        Player? player = await GetPlayerByNameAsync(name);
+        Player? player = await GetPlayerByNameAsync(name).ConfigureAwait(false);
         if (player is null)
+        {
             return NotFound();
+        }
 
         player.IsHidden = true;
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync().ConfigureAwait(false);
 
         return NoContent();
     }
@@ -737,13 +809,15 @@ public class PlayersController : ControllerBase
     [HttpPost("unhide")]
     public async Task<IActionResult> Unhide(string name)
     {
-        Player? player = await GetPlayerByNameAsync(name);
+        Player? player = await GetPlayerByNameAsync(name).ConfigureAwait(false);
         if (player is null)
+        {
             return NotFound();
+        }
 
         player.IsHidden = false;
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync().ConfigureAwait(false);
 
         return NoContent();
     }
@@ -751,14 +825,16 @@ public class PlayersController : ControllerBase
     [HttpPost("refreshRegistryData")]
     public async Task<IActionResult> RefreshRegistryData(string name)
     {
-        Player? player = await GetPlayerByNameAsync(name);
+        Player? player = await GetPlayerByNameAsync(name).ConfigureAwait(false);
         if (player is null)
+        {
             return NotFound();
+        }
 
         var registryId = player.RegistryId;
         if (registryId != null)
         {
-            MkcRegistryData registryData = await _mkcRegistryApi.GetPlayerRegistryDataAsync(registryId.Value);
+            MkcRegistryData registryData = await _mkcRegistryApi.GetPlayerRegistryDataAsync(registryId.Value).ConfigureAwait(false);
             player.CountryCode = registryData.CountryCode;
             player.SwitchFc = registryData.SwitchFc;
         }
@@ -768,7 +844,7 @@ public class PlayersController : ControllerBase
             player.SwitchFc = null;
         }
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync().ConfigureAwait(false);
 
         return NoContent();
     }
@@ -776,24 +852,30 @@ public class PlayersController : ControllerBase
     [HttpPost("requestNameChange")]
     public async Task<ActionResult<NameChangeListViewModel.Player>> RequestNameChange(string name, string newName)
     {
-        Player? player = await GetPlayerByNameAsync(name);
+        Player? player = await GetPlayerByNameAsync(name).ConfigureAwait(false);
         if (player is null)
+        {
             return NotFound();
+        }
 
-        if (await GetPlayerByNameAsync(newName) is not null)
+        if (await GetPlayerByNameAsync(newName).ConfigureAwait(false) is not null)
+        {
             return BadRequest("Player with that name is already taken");
+        }
 
         DateTime timeNow = DateTime.UtcNow;
         foreach (NameChange nameChange in player.NameHistory)
         {
             TimeSpan timeSinceNameChange = timeNow - nameChange.ChangedOn;
             if (timeSinceNameChange < TimeSpan.FromDays(60))
+            {
                 return BadRequest($"Player last changed their name less than 60 days ago.");
+            }
         }
 
         player.NameChangeRequestedOn = DateTime.UtcNow;
         player.PendingName = newName;
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync().ConfigureAwait(false);
 
         return new NameChangeListViewModel.Player(player.Id, player.DiscordId, player.Name, newName, player.NameChangeRequestedOn.Value, null);
     }
@@ -801,15 +883,19 @@ public class PlayersController : ControllerBase
     [HttpPost("setNameChangeMessageId")]
     public async Task<IActionResult> SetNameChangeMessageId(string name, string messageId)
     {
-        Player? player = await GetPlayerByNameAsync(name);
+        Player? player = await GetPlayerByNameAsync(name).ConfigureAwait(false);
         if (player is null)
+        {
             return NotFound();
+        }
 
         if (player.NameChangeRequestedOn is null)
+        {
             return BadRequest("Player has no pending name change");
+        }
 
         player.NameChangeRequestMessageId = messageId;
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync().ConfigureAwait(false);
 
         return NoContent();
     }
@@ -817,25 +903,33 @@ public class PlayersController : ControllerBase
     [HttpPost("acceptNameChange")]
     public async Task<ActionResult<NameChangeListViewModel.Player>> AcceptNameChange(string name)
     {
-        Player? player = await GetPlayerByNameAsync(name);
+        Player? player = await GetPlayerByNameAsync(name).ConfigureAwait(false);
         if (player is null)
+        {
             return NotFound();
+        }
 
         DateTime? nameChangeRequestOn = player.NameChangeRequestedOn;
         if (nameChangeRequestOn is null)
+        {
             return BadRequest("Player has no pending name change");
+        }
 
         var newName = player.PendingName!;
 
-        if (await GetPlayerByNameAsync(newName) is not null)
+        if (await GetPlayerByNameAsync(newName).ConfigureAwait(false) is not null)
+        {
             return BadRequest("Player with that name is already taken");
+        }
 
         DateTime timeNow = DateTime.UtcNow;
         foreach (NameChange nameChange in player.NameHistory)
         {
             TimeSpan timeSinceNameChange = timeNow - nameChange.ChangedOn;
             if (timeSinceNameChange < TimeSpan.FromDays(60))
+            {
                 return BadRequest($"Player last changed their name less than 60 days ago.");
+            }
         }
 
         var normalizedNewName = PlayerUtils.NormalizeName(newName);
@@ -855,7 +949,7 @@ public class PlayersController : ControllerBase
         player.PendingName = null;
         player.NameChangeRequestMessageId = null;
         _context.NameChanges.Add(newNameChange);
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync().ConfigureAwait(false);
 
         return new NameChangeListViewModel.Player(player.Id, player.DiscordId, oldName, newName, nameChangeRequestOn.Value, messageId);
     }
@@ -863,20 +957,24 @@ public class PlayersController : ControllerBase
     [HttpPost("rejectNameChange")]
     public async Task<ActionResult<NameChangeListViewModel.Player>> RejectNameChange(string name)
     {
-        Player? player = await GetPlayerByNameAsync(name);
+        Player? player = await GetPlayerByNameAsync(name).ConfigureAwait(false);
         if (player is null)
+        {
             return NotFound();
+        }
 
         DateTime? nameChangeRequestedOn = player.NameChangeRequestedOn;
         if (nameChangeRequestedOn is null)
+        {
             return BadRequest("Player has no pending name change");
+        }
 
         var newName = player.PendingName;
         var messageId = player.NameChangeRequestMessageId;
         player.NameChangeRequestedOn = null;
         player.PendingName = null;
         player.NameChangeRequestMessageId = null;
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync().ConfigureAwait(false);
 
         return new NameChangeListViewModel.Player(player.Id, player.DiscordId, player.Name, newName!, nameChangeRequestedOn.Value, messageId);
     }
@@ -935,7 +1033,9 @@ public class PlayersController : ControllerBase
             events.Add((placement.AwardedOn, SimulationEventType.PlacementCreate, placement.Id));
 
             if (preseasonData.TryGetValue(placement.PlayerId, out PlayerSeasonData? placementMmr))
+            {
                 placementsFromPreseason[placement.PlayerId] = placementMmr.Mmr;
+            }
         }
 
         events.Sort();
@@ -972,9 +1072,7 @@ public class PlayersController : ControllerBase
                 if (table.VerifiedOn != null && table.DeletedOn == null)
                 {
                     Dictionary<int, int> countsDict = is12P ? counts12p : counts24p;
-                    if (!countsDict.ContainsKey(score.PlayerId))
-                        countsDict[score.PlayerId] = 0;
-                    countsDict[score.PlayerId]++;
+                    countsDict[score.PlayerId] = countsDict.GetValueOrDefault(score.PlayerId, 0) + 1;
                 }
             }
         }
@@ -1050,9 +1148,13 @@ public class PlayersController : ControllerBase
                             if (table.DeletedOn is null)
                             {
                                 if (is12P)
+                                {
                                     last12P[playerId] = table.CreatedOn;
+                                }
                                 else
+                                {
                                     last24P[playerId] = table.CreatedOn;
+                                }
                             }
                         }
 
@@ -1129,7 +1231,9 @@ public class PlayersController : ControllerBase
                         Dictionary<int, int> mmrDict = is12P ? mmrs12P : mmrs24P;
                         var diff = newMmr - prevMmr;
                         if (diff == 0)
+                        {
                             break;
+                        }
 
                         var revertedMmr = prevMmr - diff;
                         Debug.Assert(revertedMmr >= 0);
@@ -1155,9 +1259,14 @@ public class PlayersController : ControllerBase
                         else
                         {
                             if (mmrs12P.ContainsKey(placement.PlayerId))
+                            {
                                 mmrs12P[placement.PlayerId] = placement.Mmr;
+                            }
+
                             if (mmrs24P.ContainsKey(placement.PlayerId))
+                            {
                                 mmrs24P[placement.PlayerId] = placement.Mmr;
+                            }
                         }
 
                         break;
@@ -1196,11 +1305,15 @@ public class PlayersController : ControllerBase
         {
             List<(DateTime, bool Is12P)> dateList = tableDatesByPlayer.GetValueOrDefault(playerId, []);
             if (dateList.Count == 0)
+            {
                 return null;
+            }
 
             (DateTime, bool) best = dateList[0];
             if (beforeOnly && best.Item1 > time)
+            {
                 return null;
+            }
 
             TimeSpan bestDiff = (best.Item1 - time).Duration();
 
@@ -1208,7 +1321,9 @@ public class PlayersController : ControllerBase
             {
                 (DateTime, bool Is12P) date = dateList[i];
                 if (beforeOnly && date.Item1 > time)
+                {
                     break;
+                }
 
                 TimeSpan diff = (date.Item1 - time).Duration();
                 if (diff < bestDiff)

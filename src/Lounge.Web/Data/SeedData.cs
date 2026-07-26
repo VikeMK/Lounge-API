@@ -16,6 +16,6 @@ public static class SeedData
 
         // put any data to seed here
 
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync().ConfigureAwait(false);
     }
 }

@@ -32,18 +32,24 @@ public class LeaderboardPageModel : PageModel
     {
         // Parse the game from route parameter
         if (!Enum.TryParse<RegistrationGameMode>(game, ignoreCase: true, out RegistrationGameMode parsedGame))
+        {
             return NotFound();
+        }
 
         ValidSeasons = parsedGame == RegistrationGameMode.mk8dx
             ? _loungeSettingsService.ValidSeasons[GameMode.mk8dx]
             : [.. _loungeSettingsService.ValidSeasons[GameMode.mkworld], .. _loungeSettingsService.ValidSeasons[GameMode.mkworld12p]];
 
         if (season != null && !ValidSeasons.Contains(season.Value))
+        {
             ModelState.AddModelError(nameof(season), $"Invalid season {season} for game {parsedGame}");
+        }
 
         // if the season is invalid, just redirect to the default leaderboard
         if (!ModelState.IsValid)
+        {
             return RedirectToPage("Leaderboard", new { game });
+        }
 
         GameMode gameMode = parsedGame switch
         {
@@ -59,7 +65,9 @@ public class LeaderboardPageModel : PageModel
         if (season == null)
         {
             if (!_loungeSettingsService.TryGetCurrentSeason(gameMode, out season))
+            {
                 throw new InvalidOperationException("Could not determine current season for game mode " + gameMode);
+            }
         }
 
         Game = gameMode;

@@ -52,7 +52,7 @@ public class BasicAuthenticationHandler : AuthenticationHandler<AuthenticationSc
 
             if (usernameMatch && passwordMatch)
             {
-                Claim[] claims = new[] { new Claim(ClaimTypes.NameIdentifier, username) };
+                Claim[] claims = [new Claim(ClaimTypes.NameIdentifier, username)];
                 var identity = new ClaimsIdentity(claims, Scheme.Name);
                 var principal = new ClaimsPrincipal(identity);
                 var ticket = new AuthenticationTicket(principal, Scheme.Name);

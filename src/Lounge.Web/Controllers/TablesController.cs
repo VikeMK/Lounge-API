@@ -38,10 +38,12 @@ public class TablesController : ControllerBase
         Table? table = await _context.Tables
             .AsNoTracking()
             .SelectPropertiesForTableDetails()
-            .SingleOrDefaultAsync(t => t.Id == tableId);
+            .SingleOrDefaultAsync(t => t.Id == tableId).ConfigureAwait(false);
 
         if (table is null)
+        {
             return NotFound();
+        }
 
         return TableUtils.GetTableDetails(table, _loungeSettingsService);
     }
@@ -51,13 +53,15 @@ public class TablesController : ControllerBase
     public async Task<ActionResult<List<TableDetailsViewModel>>> GetTables(DateTime from, DateTime? to, GameMode game = GameMode.mk8dx, int? season = null)
     {
         if (!_loungeSettingsService.ValidateGameAndSeason(ref game, ref season, out var error, allowMkWorldFallback: false))
+        {
             return BadRequest(error);
+        }
 
         List<Table> tables = await _context.Tables
             .AsNoTracking()
             .Where(t => t.CreatedOn >= from && (to == null || t.CreatedOn <= to) && t.Season == season && t.Game == game)
             .SelectPropertiesForTableDetails()
-            .ToListAsync();
+            .ToListAsync().ConfigureAwait(false);
 
         return tables.Select(t => TableUtils.GetTableDetails(t, _loungeSettingsService)).ToList();
     }
@@ -67,13 +71,15 @@ public class TablesController : ControllerBase
     public async Task<ActionResult<List<TableDetailsViewModel>>> GetUnverifiedTables(GameMode game = GameMode.mk8dx, int? season = null)
     {
         if (!_loungeSettingsService.ValidateGameAndSeason(ref game, ref season, out var error, allowMkWorldFallback: false))
+        {
             return BadRequest(error);
+        }
 
         List<Table> tables = await _context.Tables
             .AsNoTracking()
             .SelectPropertiesForTableDetails()
             .Where(t => t.VerifiedOn == null && t.DeletedOn == null && t.Season == season && t.Game == game)
-            .ToListAsync();
+            .ToListAsync().ConfigureAwait(false);
 
         return tables.Select(t => TableUtils.GetTableDetails(t, _loungeSettingsService)).ToList();
     }
@@ -86,29 +92,38 @@ public class TablesController : ControllerBase
         {
             case GameMode.mk8dx:
                 if (numPlayers != 12)
+                {
                     return BadRequest("Must supply 12 scores");
+                }
+
                 break;
             case GameMode.mkworld or GameMode.mkworld12p or GameMode.mkworld24p:
                 if (numPlayers is not (12 or 24))
+                {
                     return BadRequest("Must supply 12 or 24 scores");
+                }
 
                 game = numPlayers == 12 ? GameMode.mkworld12p : GameMode.mkworld24p;
                 break;
         }
 
         if (!_loungeSettingsService.ValidateCurrentGame(ref game, out var currentSeason, out var error, allowMkWorldFallback: false))
+        {
             return BadRequest(error);
+        }
 
         var playerNames = vm.Scores.Select(s => s.PlayerName).ToHashSet();
         var normalizedPlayerNames = playerNames.Select(PlayerUtils.NormalizeName).ToHashSet();
         if (playerNames.Count != vm.Scores.Count)
+        {
             return BadRequest("Duplicate player name in scores");
+        }
 
         List<Player> players = await _context.PlayerGameRegistrations
             .Where(pgr => pgr.Game == game.GetRegistrationGameMode())
             .Select(pgr => pgr.Player)
             .Where(p => normalizedPlayerNames.Contains(p.NormalizedName))
-            .ToListAsync();
+            .ToListAsync().ConfigureAwait(false);
 
         if (players.Count != playerNames.Count)
         {
@@ -124,12 +139,16 @@ public class TablesController : ControllerBase
         if (numPlayers == 24)
         {
             if (numTeams is not (2 or 3 or 4 or 6 or 8 or 12 or 24))
+            {
                 return BadRequest("Invalid number of teams");
+            }
         }
         else
         {
             if (numTeams is not (2 or 3 or 4 or 6 or 12))
+            {
                 return BadRequest("Invalid number of teams");
+            }
         }
 
         int playersPerTeam = numPlayers / numTeams;
@@ -155,7 +174,9 @@ public class TablesController : ControllerBase
                 .ToArray();
 
             if (scores[i].Length != playersPerTeam)
+            {
                 return BadRequest($"Invalid number of players on team {i}: got {scores[i].Length}, expected {playersPerTeam}");
+            }
         }
 
         var table = new Table
@@ -169,14 +190,14 @@ public class TablesController : ControllerBase
             Game = game
         };
 
-        await _context.Tables.AddAsync(table);
-        await _context.SaveChangesAsync();
+        await _context.Tables.AddAsync(table).ConfigureAwait(false);
+        await _context.SaveChangesAsync().ConfigureAwait(false);
 
         try
         {
             string tableUrl = TableUtils.BuildUrl(vm.Tier, scores);
-            var tableImage = await TableUtils.GetImageDataAsync(tableUrl);
-            await _tableImageService.UploadTableImageAsync(table.Id, tableImage);
+            var tableImage = await TableUtils.GetImageDataAsync(tableUrl).ConfigureAwait(false);
+            await _tableImageService.UploadTableImageAsync(table.Id, tableImage).ConfigureAwait(false);
         }
         catch
         {
@@ -192,16 +213,22 @@ public class TablesController : ControllerBase
         Table? table = await _context.Tables
             .Include(t => t.Scores)
             .ThenInclude(t => t.Player)
-            .FirstOrDefaultAsync(t => t.Id == tableId);
+            .FirstOrDefaultAsync(t => t.Id == tableId).ConfigureAwait(false);
 
         if (table is null)
+        {
             return NotFound();
+        }
 
         if (!_loungeSettingsService.ValidateGameMatchesAndFromCurrentSeason(game, table.Season, table.Game, out var error))
+        {
             return BadRequest(error);
+        }
 
         if (table.VerifiedOn is not null)
+        {
             return BadRequest("Table has already been verified");
+        }
 
         foreach ((string name, double multiplier) in multipliers)
         {
@@ -217,10 +244,12 @@ public class TablesController : ControllerBase
             }
 
             if (!foundPlayer)
+            {
                 return BadRequest($"Player '{name}' is not in table");
+            }
         }
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync().ConfigureAwait(false);
 
         return Ok();
     }
@@ -231,13 +260,17 @@ public class TablesController : ControllerBase
         Table? table = await _context.Tables
             .Include(t => t.Scores)
             .ThenInclude(t => t.Player)
-            .FirstOrDefaultAsync(t => t.Id == tableId);
+            .FirstOrDefaultAsync(t => t.Id == tableId).ConfigureAwait(false);
 
         if (table is null)
+        {
             return NotFound();
+        }
 
         if (!_loungeSettingsService.ValidateGameMatchesAndFromCurrentSeason(game, table.Season, table.Game, out var error))
+        {
             return BadRequest(error);
+        }
 
         int[]? teamRanks = null;
         if (table.VerifiedOn is not null)
@@ -259,7 +292,9 @@ public class TablesController : ControllerBase
             }
 
             if (!foundPlayer)
+            {
                 return BadRequest($"Player '{name}' is not in table");
+            }
         }
 
         if (teamRanks is not null)
@@ -285,16 +320,16 @@ public class TablesController : ControllerBase
         try
         {
             string tableUrl = TableUtils.BuildUrl(table.Tier, newScores);
-            var tableImage = await TableUtils.GetImageDataAsync(tableUrl);
-            await _tableImageService.UploadTableImageAsync(tableId, tableImage);
+            var tableImage = await TableUtils.GetImageDataAsync(tableUrl).ConfigureAwait(false);
+            await _tableImageService.UploadTableImageAsync(tableId, tableImage).ConfigureAwait(false);
         }
         catch
         {
             // Delete so that a stale image isn't shown
-            await _tableImageService.DeleteTableImageAsync(tableId);
+            await _tableImageService.DeleteTableImageAsync(tableId).ConfigureAwait(false);
         }
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync().ConfigureAwait(false);
 
         return Ok();
 
@@ -319,17 +354,21 @@ public class TablesController : ControllerBase
     [HttpPost("setTableMessageId")]
     public async Task<IActionResult> SetTableMessageId(int tableId, GameMode game, string tableMessageId)
     {
-        Table? table = await _context.Tables.FirstOrDefaultAsync(t => t.Id == tableId);
+        Table? table = await _context.Tables.FirstOrDefaultAsync(t => t.Id == tableId).ConfigureAwait(false);
 
         if (table is null)
+        {
             return NotFound();
+        }
 
         if (!_loungeSettingsService.ValidateGameMatchesAndFromCurrentSeason(game, table.Season, table.Game, out var error))
+        {
             return BadRequest(error);
+        }
 
         table.TableMessageId = tableMessageId;
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync().ConfigureAwait(false);
 
         return Ok();
     }
@@ -337,17 +376,21 @@ public class TablesController : ControllerBase
     [HttpPost("setUpdateMessageId")]
     public async Task<IActionResult> SetUpdateMessageId(int tableId, GameMode game, string updateMessageId)
     {
-        Table? table = await _context.Tables.FirstOrDefaultAsync(t => t.Id == tableId);
+        Table? table = await _context.Tables.FirstOrDefaultAsync(t => t.Id == tableId).ConfigureAwait(false);
 
         if (table is null)
+        {
             return NotFound();
+        }
 
         if (!_loungeSettingsService.ValidateGameMatchesAndFromCurrentSeason(game, table.Season, table.Game, out var error))
+        {
             return BadRequest(error);
+        }
 
         table.UpdateMessageId = updateMessageId;
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync().ConfigureAwait(false);
 
         return Ok();
     }
@@ -358,21 +401,29 @@ public class TablesController : ControllerBase
         Table? table = await _context.Tables
             .Include(t => t.Scores)
             .ThenInclude(t => t.Player.SeasonData)
-            .FirstOrDefaultAsync(t => t.Id == tableId);
+            .FirstOrDefaultAsync(t => t.Id == tableId).ConfigureAwait(false);
 
         if (table is null)
+        {
             return NotFound();
+        }
 
         if (!_loungeSettingsService.ValidateGameMatchesAndFromCurrentSeason(game, table.Season, table.Game, out var error))
+        {
             return BadRequest(error);
+        }
 
         game = table.Game;
 
         if (table.VerifiedOn is not null)
+        {
             return BadRequest("Table has already been verified");
+        }
 
         if (table.DeletedOn is not null)
+        {
             return BadRequest("Table has been deleted and can't be verified");
+        }
 
         int numTeams = table.NumTeams;
         var season = table.Season;
@@ -387,7 +438,9 @@ public class TablesController : ControllerBase
             .ToArray();
 
         if (unplacedPlayers.Length != 0)
+        {
             return BadRequest($"The following players have not been placed yet: {string.Join(", ", unplacedPlayers)}");
+        }
 
         double formatMultiplier = TableUtils.GetFormatMultiplier(table, _loungeSettingsService.SquadQueueMultipliers[game][season]);
 
@@ -426,7 +479,7 @@ public class TablesController : ControllerBase
                     .AsNoTracking()
                     .Where(s => s.PlayerId == score.PlayerId && s.Table.VerifiedOn != null && s.Table.DeletedOn == null && s.Table.Season == season && s.Table.Game == game)
                     .Take(5) // no need to count more than 5
-                    .CountAsync();
+                    .CountAsync().ConfigureAwait(false);
 
                 if (playerTotalMatches >= 4)
                 {
@@ -441,7 +494,7 @@ public class TablesController : ControllerBase
             table.VerifiedOn = DateTime.UtcNow;
             try
             {
-                await _context.SaveChangesAsync();
+                await _context.SaveChangesAsync().ConfigureAwait(false);
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -468,16 +521,22 @@ public class TablesController : ControllerBase
         Table? table = await _context.Tables
             .Include(t => t.Scores)
             .ThenInclude(t => t.Player.SeasonData)
-            .FirstOrDefaultAsync(t => t.Id == tableId);
+            .FirstOrDefaultAsync(t => t.Id == tableId).ConfigureAwait(false);
 
         if (table is null)
+        {
             return NotFound();
+        }
 
         if (!_loungeSettingsService.ValidateGameMatchesAndFromCurrentSeason(game, table.Season, table.Game, out var error))
+        {
             return BadRequest(error);
+        }
 
         if (table.DeletedOn is not null)
+        {
             return BadRequest("Table has already been deleted");
+        }
 
         var seasonDataLookup = table.Scores.ToDictionary(
             s => s.PlayerId,
@@ -501,7 +560,7 @@ public class TablesController : ControllerBase
             }
         }
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync().ConfigureAwait(false);
 
         return Ok();
     }

@@ -29,19 +29,25 @@ public class TableDetailsPageModel : PageModel
     {
         // Parse the game from route parameter
         if (!Enum.TryParse<RegistrationGameMode>(game, ignoreCase: true, out RegistrationGameMode parsedGame))
+        {
             return NotFound();
+        }
 
         Table? table = await _context.Tables
             .AsNoTracking()
             .SelectPropertiesForTableDetails()
-            .FirstOrDefaultAsync(t => t.Id == id);
+            .FirstOrDefaultAsync(t => t.Id == id).ConfigureAwait(false);
 
         if (table is null)
+        {
             return NotFound();
+        }
 
         // Validate that the table belongs to the specified game
         if (table.Game.GetRegistrationGameMode() != parsedGame)
+        {
             return NotFound();
+        }
 
         Data = TableUtils.GetTableDetails(table, _loungeSettingsService);
 

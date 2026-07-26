@@ -11,7 +11,9 @@ public record Rank(Division Division, int? Level = null)
         {
             var enumName = Enum.GetName(Division);
             if (enumName is null)
+            {
                 return "Unknown";
+            }
 
             return Level == null ? enumName : $"{enumName} {Level}";
         }

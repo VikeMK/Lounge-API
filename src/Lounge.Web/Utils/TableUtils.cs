@@ -54,12 +54,16 @@ public static class TableUtils
         tableData.Append($"#title Tier {tier.ToUpper()} {format}\n");
 
         if (playersPerTeam == 1)
+        {
             tableData.Append("FFA - Free for All #4A82D0\n");
+        }
 
         for (int i = 0; i < numTeams; i++)
         {
             if (playersPerTeam != 1)
+            {
                 tableData.Append($"{places[i]} {(i % 2 == 0 ? "#1D6ADE" : "#4A82D0")}\n");
+            }
 
             for (int j = 0; j < playersPerTeam; j++)
             {
@@ -77,7 +81,7 @@ public static class TableUtils
         using var httpClientHandler = new HttpClientHandler();
         httpClientHandler.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
         using var client = new HttpClient(httpClientHandler);
-        return await client.GetByteArrayAsync(url);
+        return await client.GetByteArrayAsync(url).ConfigureAwait(false);
     }
 
     public static Dictionary<string, int> GetMMRDeltas((string Player, int Score, int CurrentMmr, double Multiplier)[][] scores)
@@ -116,7 +120,9 @@ public static class TableUtils
             for (int otherTeam = 0; otherTeam < numTeams; otherTeam++)
             {
                 if (team == otherTeam)
+                {
                     continue;
+                }
 
                 double otherAverageMmr = averageMmrs[otherTeam];
                 int otherPlace = places[otherTeam];
@@ -283,7 +289,9 @@ public static class TableUtils
     public static string? FormatDisplay(int numTeams, int numPlayers)
     {
         if (numTeams == 0)
+        {
             return null;
+        }
 
         var playersPerTeam = numPlayers / numTeams;
         return playersPerTeam switch
