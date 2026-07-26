@@ -1,20 +1,19 @@
-﻿using System;
+using System;
 using System.ComponentModel.DataAnnotations;
 
-namespace Lounge.Web.Data.Entities
+namespace Lounge.Web.Data.Entities;
+
+public class NameChange
 {
-    public class NameChange
-    {
-        public int Id { get; set; }
-        public string Name { get; set; } = default!;
-        public string NormalizedName { get; set; } = default!;
+    public int Id { get; set; }
+    public string Name { get; set; } = default!;
+    public string NormalizedName { get; set; } = default!;
 
-        public DateTime ChangedOn { get; set; }
+    public DateTime ChangedOn { get; set; }
 
-        public int PlayerId { get; set; }
-        public Player Player { get; set; } = default!;
+    public int PlayerId { get; set; }
+    public Player Player { get; set; } = default!;
 
-        [Timestamp]
-        public byte[] Timestamp { get; set; } = default!;
-    }
+    [Timestamp]
+    public byte[] Timestamp { get; set; } = default!;
 }

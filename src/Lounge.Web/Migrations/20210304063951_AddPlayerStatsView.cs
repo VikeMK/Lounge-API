@@ -1,12 +1,12 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations;
 
-namespace Lounge.Web.Migrations
+namespace Lounge.Web.Migrations;
+
+public partial class AddPlayerStatsView : Migration
 {
-    public partial class AddPlayerStatsView : Migration
+    protected override void Up(MigrationBuilder migrationBuilder)
     {
-        protected override void Up(MigrationBuilder migrationBuilder)
-        {
-            migrationBuilder.Sql(@"CREATE VIEW View_PlayerStats AS
+        migrationBuilder.Sql(@"CREATE VIEW View_PlayerStats AS
 SELECT
 	CONVERT(INT, RANK() OVER(ORDER BY (CASE WHEN AllTime.EventsPlayed = 0 THEN 0 ELSE 1 END) DESC, Mmr DESC)) as Rank,
 	Id,
@@ -47,11 +47,10 @@ OUTER APPLY (
 			ON t.Id = s.TableId
 		WHERE s.PlayerId = p.Id AND s.NewMmr IS NOT NULL AND t.DeletedOn IS NULL
 		ORDER BY t.VerifiedOn DESC) d) LastTen");
-        }
+    }
 
-        protected override void Down(MigrationBuilder migrationBuilder)
-        {
+    protected override void Down(MigrationBuilder migrationBuilder)
+    {
 			migrationBuilder.Sql("DROP VIEW View_PlayerStats");
-        }
     }
 }

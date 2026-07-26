@@ -1,4 +1,4 @@
-﻿using Lounge.Web.Data.ChangeTracking;
+using Lounge.Web.Data.ChangeTracking;
 using Lounge.Web.Models.Enums;
 using Lounge.Web.Settings;
 using Lounge.Web.Utils;
@@ -7,122 +7,121 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 
-namespace Lounge.Web.Stats
+namespace Lounge.Web.Stats;
+
+public class PlayerDetailsCache : IPlayerDetailsCache, IDbCacheUpdateSubscriber
 {
-    public class PlayerDetailsCache : IPlayerDetailsCache, IDbCacheUpdateSubscriber
+    private readonly ILoungeSettingsService _loungeSettingsService;
+    private Dictionary<string, int> _playerIdByNameLookup = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, int> _playerIdByDiscordLookup = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, int> _playerIdByFCLookup = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<(GameMode Game, int Season), IReadOnlyDictionary<int, PlayerDetails>> _playerDetailsLookupBySeason = [];
+
+    public PlayerDetailsCache(ILoungeSettingsService loungeSettingsService)
     {
-        private readonly ILoungeSettingsService _loungeSettingsService;
-        private Dictionary<string, int> _playerIdByNameLookup = new(StringComparer.OrdinalIgnoreCase);
-        private Dictionary<string, int> _playerIdByDiscordLookup = new(StringComparer.OrdinalIgnoreCase);
-        private Dictionary<string, int> _playerIdByFCLookup = new(StringComparer.OrdinalIgnoreCase);
-        private Dictionary<(GameMode Game, int Season), IReadOnlyDictionary<int, PlayerDetails>> _playerDetailsLookupBySeason = [];
+        _loungeSettingsService = loungeSettingsService;
+    }
 
-        public PlayerDetailsCache(ILoungeSettingsService loungeSettingsService)
+    public bool TryGetPlayerDetailsById(int playerId, GameMode game, int season, [NotNullWhen(returnValue: true)] out PlayerDetails? playerDetails)
+    {
+        if (_playerDetailsLookupBySeason.TryGetValue((game, season), out var playerDetailsLookup))
         {
-            _loungeSettingsService = loungeSettingsService;
+            return playerDetailsLookup.TryGetValue(playerId, out playerDetails);
         }
 
-        public bool TryGetPlayerDetailsById(int playerId, GameMode game, int season, [NotNullWhen(returnValue: true)] out PlayerDetails? playerDetails)
+        playerDetails = null;
+        return false;
+    }
+
+    public bool TryGetPlayerIdByName(string name, [NotNullWhen(returnValue: true)] out int? playerId)
+    {
+        var normalizedName = PlayerUtils.NormalizeName(name);
+        var hasValue = _playerIdByNameLookup.TryGetValue(normalizedName, out var id);
+        playerId = id;
+        return hasValue;
+    }
+
+    public bool TryGetPlayerIdByDiscord(string discord, [NotNullWhen(true)] out int? playerId)
+    {
+        var hasValue = _playerIdByDiscordLookup.TryGetValue(discord, out var id);
+        playerId = id;
+        return hasValue;
+    }
+
+    public bool TryGetPlayerIdByFC(string fc, [NotNullWhen(true)] out int? playerId)
+    {
+        var hasValue = _playerIdByFCLookup.TryGetValue(fc, out var id);
+        playerId = id;
+        return hasValue;
+    }
+
+    public void OnChange(IDbCache dbCache)
+    {
+        var newPlayerDetailsLookup = new Dictionary<(GameMode Game, int Season), IReadOnlyDictionary<int, PlayerDetails>>();
+
+        var nameChangesByPlayer = dbCache.NameChanges.Values
+            .GroupBy(p => p.PlayerId)
+            .ToDictionary(p => p.Key, p => p.Select(x => x.Id).ToList());
+
+        foreach (var game in _loungeSettingsService.ValidGames)
         {
-            if (_playerDetailsLookupBySeason.TryGetValue((game, season), out var playerDetailsLookup))
+            var seasons = _loungeSettingsService.ValidSeasons[game];
+            var registrations = dbCache.PlayerGameRegistrations[game.GetRegistrationGameMode()];
+
+            foreach (var season in seasons)
             {
-                return playerDetailsLookup.TryGetValue(playerId, out playerDetails);
+                var placementsByPlayer = dbCache.Placements.Values
+                    .Where(p => p.Season == season && p.Game == game)
+                    .GroupBy(p => p.PlayerId)
+                    .ToDictionary(p => p.Key, p => p.Select(x => x.Id).ToList());
+
+                var tableScoresByPlayer = dbCache.TableScores.Values
+                    .SelectMany(s => s.Values)
+                    .Where(p => dbCache.Tables.TryGetValue(p.TableId, out var table) && table.Season == season && table.Game == game)
+                    .GroupBy(p => p.PlayerId)
+                    .ToDictionary(p => p.Key, p => p.Select(x => x.TableId).ToList());
+
+                var penaltiesByPlayer = dbCache.Penalties.Values
+                    .Where(p => p.Season == season && p.Game == game)
+                    .GroupBy(p => p.PlayerId)
+                    .ToDictionary(p => p.Key, p => p.Select(x => x.Id).ToList());
+
+                var bonusesByPlayer = dbCache.Bonuses.Values
+                    .Where(p => p.Season == season && p.Game == game)
+                    .GroupBy(p => p.PlayerId)
+                    .ToDictionary(p => p.Key, p => p.Select(x => x.Id).ToList());
+
+                newPlayerDetailsLookup[(game, season)] = registrations.Keys
+                    .ToDictionary(
+                        pId => pId,
+                        pId => new PlayerDetails(
+                            pId,
+                            placementsByPlayer.GetValueOrDefault(pId) ?? [],
+                            tableScoresByPlayer.GetValueOrDefault(pId) ?? [],
+                            penaltiesByPlayer.GetValueOrDefault(pId) ?? [],
+                            bonusesByPlayer.GetValueOrDefault(pId) ?? [],
+                            nameChangesByPlayer.GetValueOrDefault(pId) ?? []));
             }
-
-            playerDetails = null;
-            return false;
         }
 
-        public bool TryGetPlayerIdByName(string name, [NotNullWhen(returnValue: true)] out int? playerId)
+        var playerNamesToId = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var playerDiscordsToId = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var playerFCsToId = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+        foreach ((var playerId, var player) in dbCache.Players)
         {
-            var normalizedName = PlayerUtils.NormalizeName(name);
-            var hasValue = _playerIdByNameLookup.TryGetValue(normalizedName, out var id);
-            playerId = id;
-            return hasValue;
+            playerNamesToId[player.NormalizedName] = playerId;
+
+            if (player.DiscordId is string discordId)
+                playerDiscordsToId[discordId] = playerId;
+
+            if (player.SwitchFc is string switchFC)
+                playerFCsToId[switchFC] = playerId;
         }
 
-        public bool TryGetPlayerIdByDiscord(string discord, [NotNullWhen(true)] out int? playerId)
-        {
-            var hasValue = _playerIdByDiscordLookup.TryGetValue(discord, out var id);
-            playerId = id;
-            return hasValue;
-        }
-
-        public bool TryGetPlayerIdByFC(string fc, [NotNullWhen(true)] out int? playerId)
-        {
-            var hasValue = _playerIdByFCLookup.TryGetValue(fc, out var id);
-            playerId = id;
-            return hasValue;
-        }
-
-        public void OnChange(IDbCache dbCache)
-        {
-            var newPlayerDetailsLookup = new Dictionary<(GameMode Game, int Season), IReadOnlyDictionary<int, PlayerDetails>>();
-
-            var nameChangesByPlayer = dbCache.NameChanges.Values
-                .GroupBy(p => p.PlayerId)
-                .ToDictionary(p => p.Key, p => p.Select(x => x.Id).ToList());
-
-            foreach (var game in _loungeSettingsService.ValidGames)
-            {
-                var seasons = _loungeSettingsService.ValidSeasons[game];
-                var registrations = dbCache.PlayerGameRegistrations[game.GetRegistrationGameMode()];
-
-                foreach (var season in seasons)
-                {
-                    var placementsByPlayer = dbCache.Placements.Values
-                        .Where(p => p.Season == season && p.Game == game)
-                        .GroupBy(p => p.PlayerId)
-                        .ToDictionary(p => p.Key, p => p.Select(x => x.Id).ToList());
-
-                    var tableScoresByPlayer = dbCache.TableScores.Values
-                        .SelectMany(s => s.Values)
-                        .Where(p => dbCache.Tables.TryGetValue(p.TableId, out var table) && table.Season == season && table.Game == game)
-                        .GroupBy(p => p.PlayerId)
-                        .ToDictionary(p => p.Key, p => p.Select(x => x.TableId).ToList());
-
-                    var penaltiesByPlayer = dbCache.Penalties.Values
-                        .Where(p => p.Season == season && p.Game == game)
-                        .GroupBy(p => p.PlayerId)
-                        .ToDictionary(p => p.Key, p => p.Select(x => x.Id).ToList());
-
-                    var bonusesByPlayer = dbCache.Bonuses.Values
-                        .Where(p => p.Season == season && p.Game == game)
-                        .GroupBy(p => p.PlayerId)
-                        .ToDictionary(p => p.Key, p => p.Select(x => x.Id).ToList());
-
-                    newPlayerDetailsLookup[(game, season)] = registrations.Keys
-                        .ToDictionary(
-                            pId => pId,
-                            pId => new PlayerDetails(
-                                pId,
-                                placementsByPlayer.GetValueOrDefault(pId) ?? [],
-                                tableScoresByPlayer.GetValueOrDefault(pId) ?? [],
-                                penaltiesByPlayer.GetValueOrDefault(pId) ?? [],
-                                bonusesByPlayer.GetValueOrDefault(pId) ?? [],
-                                nameChangesByPlayer.GetValueOrDefault(pId) ?? []));
-                }
-            }
-
-            var playerNamesToId = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            var playerDiscordsToId = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            var playerFCsToId = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-
-            foreach ((var playerId, var player) in dbCache.Players)
-            {
-                playerNamesToId[player.NormalizedName] = playerId;
-
-                if (player.DiscordId is string discordId)
-                    playerDiscordsToId[discordId] = playerId;
-
-                if (player.SwitchFc is string switchFC)
-                    playerFCsToId[switchFC] = playerId;
-            }
-
-            _playerIdByNameLookup = playerNamesToId;
-            _playerIdByDiscordLookup = playerDiscordsToId;
-            _playerIdByFCLookup = playerFCsToId;
-            _playerDetailsLookupBySeason = newPlayerDetailsLookup;
-        }
+        _playerIdByNameLookup = playerNamesToId;
+        _playerIdByDiscordLookup = playerDiscordsToId;
+        _playerIdByFCLookup = playerFCsToId;
+        _playerDetailsLookupBySeason = newPlayerDetailsLookup;
     }
 }
