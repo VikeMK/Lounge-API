@@ -106,7 +106,7 @@ public class PlayerDetailsViewModel
     public required List<NameChange> NameHistory { get; init; }
 
     [JsonIgnore]
-    public required Rank RankData { get; init; }
+    public Rank RankData { get; init; }
 
     public string Rank => RankData!.Name;
 
