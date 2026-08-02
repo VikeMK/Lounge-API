@@ -15,6 +15,7 @@ public static class PenaltyUtils
             AwardedOn = penalty.AwardedOn,
             DeletedOn = penalty.DeletedOn,
             IsStrike = penalty.IsStrike,
+            NumStrikes = penalty.NumStrikes,
             PrevMmr = penalty.PrevMmr,
             NewMmr = penalty.NewMmr,
             PlayerId = penalty.PlayerId,

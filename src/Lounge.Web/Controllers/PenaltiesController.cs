@@ -86,7 +86,7 @@ public class PenaltiesController : ControllerBase
     }
 
     [HttpPost("create")]
-    public async Task<ActionResult<PenaltyViewModel>> Penalise(string name, int amount, bool isStrike, GameMode game = GameMode.mk8dx)
+    public async Task<ActionResult<PenaltyViewModel>> Penalise(string name, int amount, bool isStrike, int? numStrikes = null, GameMode game = GameMode.mk8dx)
     {
         if (!_loungeSettingsService.ValidateCurrentGame(ref game, out var currentSeason, out var error, allowMkWorldFallback: false))
         {
@@ -124,10 +124,14 @@ public class PenaltiesController : ControllerBase
         int prevMmr = seasonData.Mmr;
         var newMmr = Math.Max(0, prevMmr - amount);
 
+        numStrikes ??= (isStrike ? 1 : 0);
+        isStrike = numStrikes.Value > 0;
+
         Penalty penalty = new()
         {
             AwardedOn = DateTime.UtcNow,
             IsStrike = isStrike,
+            NumStrikes = numStrikes.Value,
             PrevMmr = prevMmr,
             NewMmr = newMmr,
             Game = game,

@@ -17,7 +17,7 @@ namespace Lounge.Web.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.8")
+                .HasAnnotation("ProductVersion", "10.0.10")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -437,6 +437,9 @@ namespace Lounge.Web.Migrations
                         .HasColumnType("bit");
 
                     b.Property<int>("NewMmr")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NumStrikes")
                         .HasColumnType("int");
 
                     b.Property<int>("PlayerId")

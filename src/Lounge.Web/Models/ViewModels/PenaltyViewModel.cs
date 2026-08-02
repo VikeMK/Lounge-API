@@ -10,6 +10,7 @@ public class PenaltyViewModel
     public int Season { get; init; }
     public DateTime AwardedOn { get; init; }
     public bool IsStrike { get; init; }
+    public int NumStrikes { get; init; }
     public int PrevMmr { get; init; }
     public int NewMmr { get; init; }
     public int Amount => PrevMmr - NewMmr;

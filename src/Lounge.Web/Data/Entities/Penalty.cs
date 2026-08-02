@@ -9,6 +9,7 @@ public class Penalty
     public int Season { get; set; }
     public DateTime AwardedOn { get; set; }
     public bool IsStrike { get; set; }
+    public int NumStrikes { get; set; }
     public int PrevMmr { get; set; }
     public int NewMmr { get; set; }
     public DateTime? DeletedOn { get; set; }
