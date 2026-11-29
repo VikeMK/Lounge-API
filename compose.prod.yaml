@@ -20,6 +20,11 @@ services:
   web:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+      # compose.yaml falls back to admin/admin/admin2 for local dev; never allow that in production.
+      APICredentials__Username: ${API_USERNAME:?set API_USERNAME in .env}
+      APICredentials__Password: ${API_PASSWORD:?set API_PASSWORD in .env}
+      # Optional: leave empty to disable the second password (empty is ignored by BasicAuthenticationHandler).
+      APICredentials__PasswordSecondary: ${API_PASSWORD_SECONDARY:-}
       # Table images live in Cloudflare R2 in production; refuse to start without it configured
       # (compose.yaml would otherwise fall back to the local s3mock defaults).
       TableImages__S3Endpoint: ${R2_ENDPOINT:?set R2_ENDPOINT in .env}
