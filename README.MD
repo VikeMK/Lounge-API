@@ -68,7 +68,6 @@ Everything is set in `.env` (git-ignored; `.env.example` is the template):
 | `TABLE_IMAGE_BASE_URL` | Public URL of the bucket that `/TableImage` redirects to (e.g. `https://images.example.com`) |
 | `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_PURGE_TOKEN` | Purges re-uploaded table images from Cloudflare's cache. Unset locally (purging is skipped); required in production. |
 | `COMPOSE_FILE` | Production only: `compose.yaml:compose.prod.yaml` |
-| `CLOUDFLARE_TUNNEL_TOKEN` | Production only: Cloudflare Tunnel token for `cloudflared` |
 | `MSSQL_PID` | Production only: SQL Server edition (default `Express`, max 10 GB per database) |
 | `BACKUP_R2_BUCKET`, `BACKUP_RETENTION` | Production only: R2 bucket for database backups, and how long to keep them (default `30d`) |
 
@@ -82,11 +81,12 @@ Table images are drawn by an external service (`gb.hlorenzi.com`) and stored in 
 - Whenever the app uploads an image (table created, scores changed, or generated on request), it **purges that URL** from Cloudflare's cache, so the next request gets the new image.
 
 ## Deploying to a server
-Production runs the same stack with [`compose.prod.yaml`](compose.prod.yaml) layered on top: no published ports, SQL Server Express, a [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) (`cloudflared`) as the only way in, table images in Cloudflare R2, and database backups to R2. Examples below use `lounge.example.com` for the site and `images.example.com` for table images.
+Production runs the same stack with [`compose.prod.yaml`](compose.prod.yaml) layered on top: the app on port 80 behind Cloudflare's proxy (SSL mode *Flexible*), the database not published, SQL Server Express, table images in Cloudflare R2, and database backups to R2. Examples below use `lounge.example.com` for the site and `images.example.com` for table images.
 
 ### Server
-- **x86-64** Linux (the SQL Server image doesn't run on ARM), around **16 GB RAM**. Firewall: SSH only; the tunnel is outbound-only.
-- Docker Engine with **Compose v2.24+** (`compose.prod.yaml` uses `!reset`), installed from [Docker's apt repository](https://docs.docker.com/engine/install/ubuntu/).
+- **x86-64** Linux (the SQL Server image doesn't run on ARM), around **16 GB RAM**.
+- Firewall: inbound **TCP 22** (SSH) and **TCP 80 from [Cloudflare's IP ranges](https://www.cloudflare.com/ips/) only**, so nobody can reach the app without going through Cloudflare.
+- Docker Engine with **Compose v2.24.4+** (`compose.prod.yaml` uses `!reset` and `!override`), installed from [Docker's apt repository](https://docs.docker.com/engine/install/ubuntu/).
 - Limit container log sizes, or they grow until the disk is full:
 
       echo '{ "log-driver": "local", "log-opts": { "max-size": "20m", "max-file": "5" } }' | sudo tee /etc/docker/daemon.json
@@ -95,7 +95,11 @@ Production runs the same stack with [`compose.prod.yaml`](compose.prod.yaml) lay
 - SQL Server **Express** is free but limited to 10 GB per database; set `MSSQL_PID` to another edition if you need more and are licensed for it.
 
 ### Cloudflare
-1. **Tunnel**: Zero Trust → Networks → Tunnels → create a *Cloudflared* tunnel, copy its token, and add a public hostname `lounge.example.com` → `http://web:8080`.
+1. **DNS and SSL**:
+   - DNS record `A lounge.example.com` → the server's IPv4 address, **Proxied**.
+   - Rules → Configuration Rules: hostname equals `lounge.example.com` → SSL **Flexible** (a rule rather than the zone-wide SSL setting, which would affect every other site on the zone).
+   - SSL/TLS → Edge Certificates: **Always Use HTTPS** on.
+   - Flexible means Cloudflare → server traffic is unencrypted HTTP, including the API's Basic-auth header. For encryption on that leg, put a reverse proxy with a Cloudflare Origin Certificate in front of `web` and use *Full (strict)*.
 2. **R2 buckets**:
    - `lounge-table-images`: connect the custom domain `images.example.com`; leave the `r2.dev` URL disabled.
    - `lounge-db-backups`: private (no domain). Optionally add a bucket lock rule (prefix `lounge/`, 30 days) so backups can't be deleted early.
@@ -107,13 +111,13 @@ Production runs the same stack with [`compose.prod.yaml`](compose.prod.yaml) lay
     git clone <repo-url> && cd Lounge-API
     cp .env.example .env && chmod 600 .env
 
-In `.env`: strong `SA_PASSWORD` and API credentials, `ASPNETCORE_ENVIRONMENT=Production`, empty `COMPOSE_PROFILES`, then uncomment and fill in the production section (`COMPOSE_FILE`, `CLOUDFLARE_TUNNEL_TOKEN`, `R2_*`, `TABLE_IMAGE_BASE_URL=https://images.example.com`, `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_PURGE_TOKEN`, `BACKUP_R2_BUCKET`).
+In `.env`: strong `SA_PASSWORD` and API credentials, `ASPNETCORE_ENVIRONMENT=Production`, empty `COMPOSE_PROFILES`, then uncomment and fill in the production section (`COMPOSE_FILE`, `R2_*`, `TABLE_IMAGE_BASE_URL=https://images.example.com`, `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_PURGE_TOKEN`, `BACKUP_R2_BUCKET`).
 
-    docker compose config --services   # lists cloudflared (not dbui/s3mock); fails if a required variable is missing
+    docker compose config --services   # no dbui/s3mock; fails if a required variable is missing
     docker compose up -d --build
-    docker compose logs cloudflared | grep -i registered
+    curl -sI http://localhost/          # on the server: the app answers on port 80
 
-The tunnel shows as *Healthy* in Zero Trust once connected. To check images: `curl -sI "https://images.example.com/<id>.png?v=a"` twice with different `?v=` values should both show `cf-cache-status: HIT`.
+Then open `https://lounge.example.com`. To check images: `curl -sI "https://images.example.com/<id>.png?v=a"` twice with different `?v=` values should both show `cf-cache-status: HIT`.
 
 ### Backups
 [`deploy/backup-db.sh`](deploy/backup-db.sh) takes a full backup, gzips it, uploads it to `BACKUP_R2_BUCKET` under `lounge/` and deletes backups older than `BACKUP_RETENTION` (default `30d`). Run it once by hand, then from cron (SQL Server Express has no scheduler):

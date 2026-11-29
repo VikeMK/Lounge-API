@@ -5,8 +5,11 @@
 # or pass both explicitly:
 #   docker compose -f compose.yaml -f compose.prod.yaml up -d --build
 #
-# Traffic comes in only through the Cloudflare Tunnel (cloudflared below), so nothing publishes ports.
-# `!reset []` removes the ports that compose.yaml publishes for local development (needs Compose v2.24+).
+# Traffic comes in through Cloudflare's proxy (DNS record proxied, SSL mode "Flexible" for this hostname):
+# Cloudflare serves HTTPS to visitors and connects to this server over plain HTTP on port 80.
+# Only `web` publishes a port (80); allow it in the server firewall from Cloudflare's IP ranges only
+# (https://www.cloudflare.com/ips/), or people can bypass Cloudflare by hitting the server's IP directly.
+# `!reset` / `!override` replace the ports compose.yaml publishes for local development (needs Compose v2.24.4+).
 
 services:
   db:
@@ -35,18 +38,10 @@ services:
       # Without these, edited table images would stay stale in Cloudflare's cache.
       Cloudflare__ZoneId: ${CLOUDFLARE_ZONE_ID:?set CLOUDFLARE_ZONE_ID in .env}
       Cloudflare__PurgeToken: ${CLOUDFLARE_PURGE_TOKEN:?set CLOUDFLARE_PURGE_TOKEN in .env}
-    ports: !reset []
-
-  # Outbound-only connection to Cloudflare. In the Cloudflare dashboard, the tunnel's
-  # public hostname points at http://web:8080 (the service name inside this compose network).
-  cloudflared:
-    image: cloudflare/cloudflared:latest
-    command: tunnel --no-autoupdate run
-    environment:
-      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in .env}
-    depends_on:
-      - web
-    restart: unless-stopped
+    # Port 80 on the server -> the app's 8080. `!override` replaces compose.yaml's 5000:8080
+    # (a plain `ports:` would be merged with it and publish both).
+    ports: !override
+      - "80:8080"
 
   # Uploads database backups to a Cloudflare R2 bucket (separate from the table images bucket; same R2 token,
   # which must be allowed on both buckets). Not a long-running service: deploy/backup-db.sh starts it with
