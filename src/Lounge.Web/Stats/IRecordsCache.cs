@@ -1,9 +1,8 @@
-﻿using Lounge.Web.Models.Enums;
+using Lounge.Web.Models.Enums;
 
-namespace Lounge.Web.Stats
+namespace Lounge.Web.Stats;
+
+public interface IRecordsCache
 {
-    public interface IRecordsCache
-    {
-        RecordsCache.SeasonRecords GetRecords(GameMode game, int season);
-    }
+    RecordsCache.SeasonRecords GetRecords(GameMode game, int season);
 }

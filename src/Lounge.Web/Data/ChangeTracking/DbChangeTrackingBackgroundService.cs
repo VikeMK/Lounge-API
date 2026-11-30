@@ -1,6 +1,5 @@
-﻿using Lounge.Web.Data.Entities;
-using Lounge.Web.Models.Enums;
-using Lounge.Web.Storage;
+using Lounge.Web.Data.Entities;
+using Lounge.Web.Data.Entities.ChangeTracking;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -11,130 +10,135 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Lounge.Web.Data.ChangeTracking
+namespace Lounge.Web.Data.ChangeTracking;
+
+public class DbChangeTrackingBackgroundService : BackgroundService
 {
-    public class DbChangeTrackingBackgroundService : BackgroundService
+    private readonly ILogger<DbChangeTrackingBackgroundService> _logger;
+    private readonly IServiceProvider _services;
+    private readonly IChangeTrackingSubscriber _changeTrackingSubscriber;
+    private readonly IDbCache _dbCache;
+
+    public DbChangeTrackingBackgroundService(
+        ILogger<DbChangeTrackingBackgroundService> logger,
+        IServiceProvider services,
+        IChangeTrackingSubscriber dbCache,
+        IDbCache dbCacheDataSource)
     {
-        private readonly ILogger<DbChangeTrackingBackgroundService> _logger;
-        private readonly IServiceProvider _services;
-        private readonly IChangeTrackingSubscriber _changeTrackingSubscriber;
-        private readonly IDbCache _dbCache;
+        _logger = logger;
+        _services = services;
+        _changeTrackingSubscriber = dbCache;
+        _dbCache = dbCacheDataSource;
+    }
 
-        public DbChangeTrackingBackgroundService(
-            ILogger<DbChangeTrackingBackgroundService> logger,
-            IServiceProvider services,
-            IChangeTrackingSubscriber dbCache,
-            IDbCache dbCacheDataSource)
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        long lastSynchronizationVersion;
+        while ((lastSynchronizationVersion = await InitializeAsync().ConfigureAwait(false)) == -1)
         {
-            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-            _services = services ?? throw new ArgumentNullException(nameof(services));
-            _changeTrackingSubscriber = dbCache ?? throw new ArgumentNullException(nameof(dbCache));
-            _dbCache = dbCacheDataSource ?? throw new ArgumentNullException(nameof(dbCacheDataSource));
+            await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken).ConfigureAwait(false);
         }
 
-        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+        while (!stoppingToken.IsCancellationRequested)
         {
-            long lastSynchronizationVersion;
-            while ((lastSynchronizationVersion = await InitializeAsync()) == -1)
-                await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
-
-            while (!stoppingToken.IsCancellationRequested)
-            {
-                lastSynchronizationVersion = await HandleChanges(lastSynchronizationVersion);
-                await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
-            }
+            lastSynchronizationVersion = await HandleChanges(lastSynchronizationVersion).ConfigureAwait(false);
+            await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken).ConfigureAwait(false);
         }
+    }
 
-        private async Task<long> InitializeAsync()
+    private async Task<long> InitializeAsync()
+    {
+        try
         {
-            try
+            using IServiceScope scope = _services.CreateScope();
+            ApplicationDbContext context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            IChangeTracker changeTracker = scope.ServiceProvider.GetRequiredService<IChangeTracker>();
+            var synchronizationVersion = await changeTracker.GetCurrentSynchronizationVersionAsync().ConfigureAwait(false);
+
+            List<Bonus> bonuses = await context.Bonuses.AsNoTracking().ToListAsync().ConfigureAwait(false);
+            List<Penalty> penalties = await context.Penalties.AsNoTracking().ToListAsync().ConfigureAwait(false);
+            List<Placement> placements = await context.Placements.AsNoTracking().ToListAsync().ConfigureAwait(false);
+            List<Player> players = await context.Players.AsNoTracking().ToListAsync().ConfigureAwait(false);
+            List<PlayerGameRegistration> playerGameRegistrations = await context.PlayerGameRegistrations.AsNoTracking().ToListAsync().ConfigureAwait(false);
+            List<PlayerSeasonData> playerSeasonData = await context.PlayerSeasonData.AsNoTracking().ToListAsync().ConfigureAwait(false);
+
+            var tables = new List<Table>();
+            var maxTableId = (await context.Tables.AnyAsync().ConfigureAwait(false))
+                ? await context.Tables.Select(t => t.Id).MaxAsync().ConfigureAwait(false)
+                : 0;
+
+            for (int i = 0; i < maxTableId; i += 10000)
             {
-                using var scope = _services.CreateScope();
-                var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-                var changeTracker = scope.ServiceProvider.GetRequiredService<IChangeTracker>();
-                var synchronizationVersion = await changeTracker.GetCurrentSynchronizationVersionAsync();
-
-                var bonuses = await context.Bonuses.AsNoTracking().ToListAsync();
-                var penalties = await context.Penalties.AsNoTracking().ToListAsync();
-                var placements = await context.Placements.AsNoTracking().ToListAsync();
-                var players = await context.Players.AsNoTracking().ToListAsync();
-                var playerGameRegistrations = await context.PlayerGameRegistrations.AsNoTracking().ToListAsync();
-                var playerSeasonData = await context.PlayerSeasonData.AsNoTracking().ToListAsync();
-
-                var tables = new List<Table>();
-                var maxTableId = (await context.Tables.AnyAsync())
-                    ? await context.Tables.Select(t => t.Id).MaxAsync()
-                    : 0;
-
-                for (int i = 0; i < maxTableId; i += 10000)
-                {
-                    tables.AddRange(await context.Tables.Where(t => t.Id >= i && t.Id < (i + 10000)).AsNoTracking().ToListAsync());
-                    await Task.Delay(10);
-                }
-
-                var tableScores = new List<TableScore>();
-                for (int i = 0; i < maxTableId; i += 2500)
-                {
-                    tableScores.AddRange(await context.TableScores.Where(t => t.TableId >= i && t.TableId < (i + 2500)).AsNoTracking().ToListAsync());
-                    await Task.Delay(10);
-                }
-
-                var nameChanges = await context.NameChanges.AsNoTracking().ToListAsync();
-
-                _changeTrackingSubscriber.Initialize(bonuses, penalties, placements, players, playerGameRegistrations, playerSeasonData, tables, tableScores, nameChanges);
-
-                return synchronizationVersion;
+                tables.AddRange(await context.Tables.Where(t => t.Id >= i && t.Id < (i + 10000)).AsNoTracking().ToListAsync().ConfigureAwait(false));
+                await Task.Delay(10).ConfigureAwait(false);
             }
-            catch (Exception ex)
+
+            var tableScores = new List<TableScore>();
+            for (int i = 0; i < maxTableId; i += 2500)
             {
-                _logger.LogError(ex, "Exception thrown when initializing DbCache");
-                return -1;
+                tableScores.AddRange(await context.TableScores.Where(t => t.TableId >= i && t.TableId < (i + 2500)).AsNoTracking().ToListAsync().ConfigureAwait(false));
+                await Task.Delay(10).ConfigureAwait(false);
             }
+
+            List<NameChange> nameChanges = await context.NameChanges.AsNoTracking().ToListAsync().ConfigureAwait(false);
+
+            _changeTrackingSubscriber.Initialize(bonuses, penalties, placements, players, playerGameRegistrations, playerSeasonData, tables, tableScores, nameChanges);
+
+            return synchronizationVersion;
         }
-
-        private async Task<long> HandleChanges(long lastSynchronizationVersion)
+        catch (Exception ex)
         {
-            long synchronizationVersion;
-            try
-            {
-                using var scope = _services.CreateScope();
-                var changeTracker = scope.ServiceProvider.GetRequiredService<IChangeTracker>();
+            _logger.LogError(ex, "Exception thrown when initializing DbCache");
+            return -1;
+        }
+    }
 
-                synchronizationVersion = await changeTracker.GetCurrentSynchronizationVersionAsync();
-                if (synchronizationVersion == lastSynchronizationVersion)
-                    return lastSynchronizationVersion;
-            }
-            catch (Exception ex)
+    private async Task<long> HandleChanges(long lastSynchronizationVersion)
+    {
+        long synchronizationVersion;
+        try
+        {
+            using IServiceScope scope = _services.CreateScope();
+            IChangeTracker changeTracker = scope.ServiceProvider.GetRequiredService<IChangeTracker>();
+
+            synchronizationVersion = await changeTracker.GetCurrentSynchronizationVersionAsync().ConfigureAwait(false);
+            if (synchronizationVersion == lastSynchronizationVersion)
             {
-                _logger.LogError(ex, "Exception thrown when passing changes to subscribers");
                 return lastSynchronizationVersion;
             }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Exception thrown when passing changes to subscribers");
+            return lastSynchronizationVersion;
+        }
 
-            try
+        try
+        {
+            using IServiceScope scope = _services.CreateScope();
+            IChangeTracker changeTracker = scope.ServiceProvider.GetRequiredService<IChangeTracker>();
+
+            List<BonusChange> bonuses = await changeTracker.GetBonusChangesAsync(lastSynchronizationVersion).ConfigureAwait(false);
+            List<PenaltyChange> penalties = await changeTracker.GetPenaltyChangesAsync(lastSynchronizationVersion).ConfigureAwait(false);
+            List<PlacementChange> placements = await changeTracker.GetPlacementChangesAsync(lastSynchronizationVersion).ConfigureAwait(false);
+            List<PlayerChange> players = await changeTracker.GetPlayerChangesAsync(lastSynchronizationVersion).ConfigureAwait(false);
+            List<PlayerGameRegistrationChange> playerGameRegistrations = await changeTracker.GetPlayerGameRegistrationChangesAsync(lastSynchronizationVersion - 100).ConfigureAwait(false);
+            List<PlayerSeasonDataChange> playerSeasonData = await changeTracker.GetPlayerSeasonDataChangesAsync(lastSynchronizationVersion).ConfigureAwait(false);
+            List<TableChange> tables = await changeTracker.GetTableChangesAsync(lastSynchronizationVersion).ConfigureAwait(false);
+            List<TableScoreChange> tableScores = await changeTracker.GetTableScoreChangesAsync(lastSynchronizationVersion).ConfigureAwait(false);
+            List<NameChangeChange> nameChanges = await changeTracker.GetNameChangeChangesAsync(lastSynchronizationVersion).ConfigureAwait(false);
+
+            if (bonuses.Count != 0 || penalties.Count != 0 || placements.Count != 0 || players.Count != 0 || playerSeasonData.Count != 0 || tables.Count != 0 || tableScores.Count != 0)
             {
-                using var scope = _services.CreateScope();
-                var changeTracker = scope.ServiceProvider.GetRequiredService<IChangeTracker>();
-
-                var bonuses = await changeTracker.GetBonusChangesAsync(lastSynchronizationVersion);
-                var penalties = await changeTracker.GetPenaltyChangesAsync(lastSynchronizationVersion);
-                var placements = await changeTracker.GetPlacementChangesAsync(lastSynchronizationVersion);
-                var players = await changeTracker.GetPlayerChangesAsync(lastSynchronizationVersion);
-                var playerGameRegistrations = await changeTracker.GetPlayerGameRegistrationChangesAsync(lastSynchronizationVersion - 100);
-                var playerSeasonData = await changeTracker.GetPlayerSeasonDataChangesAsync(lastSynchronizationVersion);
-                var tables = await changeTracker.GetTableChangesAsync(lastSynchronizationVersion);
-                var tableScores = await changeTracker.GetTableScoreChangesAsync(lastSynchronizationVersion);
-                var nameChanges = await changeTracker.GetNameChangeChangesAsync(lastSynchronizationVersion);
-
-                if (bonuses.Count != 0 || penalties.Count != 0 || placements.Count != 0 || players.Count != 0 || playerSeasonData.Count != 0 || tables.Count != 0 || tableScores.Count != 0)
-                    _changeTrackingSubscriber.HandleChanges(bonuses, penalties, placements, players, playerGameRegistrations, playerSeasonData, tables, tableScores, nameChanges);
-
-                return synchronizationVersion;
+                _changeTrackingSubscriber.HandleChanges(bonuses, penalties, placements, players, playerGameRegistrations, playerSeasonData, tables, tableScores, nameChanges);
             }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Exception thrown when passing changes to subscribers");
-                return lastSynchronizationVersion;
-            }
+
+            return synchronizationVersion;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Exception thrown when passing changes to subscribers");
+            return lastSynchronizationVersion;
         }
     }
 }

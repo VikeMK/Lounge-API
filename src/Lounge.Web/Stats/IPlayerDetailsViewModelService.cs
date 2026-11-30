@@ -1,10 +1,9 @@
-﻿using Lounge.Web.Models.Enums;
+using Lounge.Web.Models.Enums;
 using Lounge.Web.Models.ViewModels;
 
-namespace Lounge.Web.Stats
+namespace Lounge.Web.Stats;
+
+public interface IPlayerDetailsViewModelService
 {
-    public interface IPlayerDetailsViewModelService
-    {
-        PlayerDetailsViewModel? GetPlayerDetails(int playerId, GameMode game, int season);
-    }
+    PlayerDetailsViewModel? GetPlayerDetails(int playerId, GameMode game, int season);
 }

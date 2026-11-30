@@ -1,34 +1,33 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations;
 
-namespace Lounge.Web.Migrations
+namespace Lounge.Web.Migrations;
+
+public partial class AddDiscordId : Migration
 {
-    public partial class AddDiscordId : Migration
+    protected override void Up(MigrationBuilder migrationBuilder)
     {
-        protected override void Up(MigrationBuilder migrationBuilder)
-        {
-            migrationBuilder.AddColumn<string>(
-                name: "DiscordId",
-                table: "Players",
-                type: "nvarchar(450)",
-                nullable: true);
+        migrationBuilder.AddColumn<string>(
+            name: "DiscordId",
+            table: "Players",
+            type: "nvarchar(450)",
+            nullable: true);
 
-            migrationBuilder.CreateIndex(
-                name: "IX_Players_DiscordId",
-                table: "Players",
-                column: "DiscordId",
-                unique: true,
-                filter: "[DiscordId] IS NOT NULL");
-        }
+        migrationBuilder.CreateIndex(
+            name: "IX_Players_DiscordId",
+            table: "Players",
+            column: "DiscordId",
+            unique: true,
+            filter: "[DiscordId] IS NOT NULL");
+    }
 
-        protected override void Down(MigrationBuilder migrationBuilder)
-        {
-            migrationBuilder.DropIndex(
-                name: "IX_Players_DiscordId",
-                table: "Players");
+    protected override void Down(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.DropIndex(
+            name: "IX_Players_DiscordId",
+            table: "Players");
 
-            migrationBuilder.DropColumn(
-                name: "DiscordId",
-                table: "Players");
-        }
+        migrationBuilder.DropColumn(
+            name: "DiscordId",
+            table: "Players");
     }
 }

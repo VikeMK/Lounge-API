@@ -1,27 +1,26 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
-namespace Lounge.Web.Stats
+namespace Lounge.Web.Stats;
+
+public enum LeaderboardSortOrder
 {
-    public enum LeaderboardSortOrder
-    {
-        Name,
+    Name,
 
-        [Display(Name = "MMR")]
-        Mmr,
+    [Display(Name = "MMR")]
+    Mmr,
 
-        [Display(Name = "Peak MMR")]
-        MaxMmr,
+    [Display(Name = "Peak MMR")]
+    MaxMmr,
 
-        [Display(Name = "Last Week")]
-        LastWeekRankChange,
+    [Display(Name = "Last Week")]
+    LastWeekRankChange,
 
-        [Display(Name = "Events")]
-        EventsPlayed,
+    [Display(Name = "Events")]
+    EventsPlayed,
 
-        [Display(Name = "Average Score (12P)")]
-        AvgScore12P,
+    [Display(Name = "Average Score (12P)")]
+    AvgScore12P,
 
-        [Display(Name = "Average Score (24P)")]
-        AvgScore24P
-    }
+    [Display(Name = "Average Score (24P)")]
+    AvgScore24P
 }

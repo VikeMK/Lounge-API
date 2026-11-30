@@ -1,4 +1,5 @@
 using Lounge.Web.Data;
+using Lounge.Web.Data.Entities;
 using Lounge.Web.Models.Enums;
 using Lounge.Web.Models.ViewModels;
 using Lounge.Web.Settings;
@@ -9,43 +10,48 @@ using Microsoft.EntityFrameworkCore;
 using System;
 using System.Threading.Tasks;
 
-namespace Lounge.Web.Pages
+namespace Lounge.Web.Pages;
+
+public class TableDetailsPageModel : PageModel
 {
-    public class TableDetailsPageModel : PageModel
+    private readonly ApplicationDbContext _context;
+    private readonly ILoungeSettingsService _loungeSettingsService;
+
+    public TableDetailsPageModel(ApplicationDbContext context, ILoungeSettingsService loungeSettingsService)
     {
-        private readonly ApplicationDbContext _context;
-        private readonly ILoungeSettingsService _loungeSettingsService;
+        _context = context;
+        _loungeSettingsService = loungeSettingsService;
+    }
 
-        public TableDetailsPageModel(ApplicationDbContext context, ILoungeSettingsService loungeSettingsService)
+    public required TableDetailsViewModel Data { get; set; }
+
+    public async Task<IActionResult> OnGetAsync(string game, int id)
+    {
+        // Parse the game from route parameter
+        if (!Enum.TryParse<RegistrationGameMode>(game, ignoreCase: true, out RegistrationGameMode parsedGame))
         {
-            _context = context;
-            _loungeSettingsService = loungeSettingsService;
+            return NotFound();
         }
 
-        public required TableDetailsViewModel Data { get; set; }
-        
-        public async Task<IActionResult> OnGetAsync(string game, int id)
+        Table? table = await _context.Tables
+            .AsNoTracking()
+            .SelectPropertiesForTableDetails()
+            .FirstOrDefaultAsync(t => t.Id == id).ConfigureAwait(false);
+
+        if (table is null)
         {
-            // Parse the game from route parameter
-            if (!Enum.TryParse<RegistrationGameMode>(game, ignoreCase: true, out var parsedGame))
-                return NotFound();
-
-            var table = await _context.Tables
-                .AsNoTracking()
-                .SelectPropertiesForTableDetails()
-                .FirstOrDefaultAsync(t => t.Id == id);
-
-            if (table is null)
-                return NotFound();
-
-            // Validate that the table belongs to the specified game
-            if (table.Game.GetRegistrationGameMode() != parsedGame)
-                return NotFound();
-
-            Data = TableUtils.GetTableDetails(table, _loungeSettingsService);
-
-            return Page();
+            return NotFound();
         }
+
+        // Validate that the table belongs to the specified game
+        if (table.Game.GetRegistrationGameMode() != parsedGame)
+        {
+            return NotFound();
+        }
+
+        Data = TableUtils.GetTableDetails(table, _loungeSettingsService);
+
+        return Page();
     }
 }
 

@@ -1,9 +1,8 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 
-namespace Lounge.Web.Stats
+namespace Lounge.Web.Stats;
+
+public record PlayerEventData(int TableId, int Score, double Multiplier, int MmrDelta, IReadOnlyList<int> PartnerScores, EventData Event)
 {
-    public record PlayerEventData(int TableId, int Score, double Multiplier, int MmrDelta, IReadOnlyList<int> PartnerScores, EventData Event)
-    {
-        public bool IsWin => MmrDelta > 0;
-    }
+    public bool IsWin => MmrDelta > 0;
 }

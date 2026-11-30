@@ -139,7 +139,7 @@ To restore (replaces the current database):
 `migrate` applies any new migrations before `web` restarts.
 
 ## Running without Docker
-Requires the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0). `appsettings.Development.json` expects SQL Server LocalDB (Windows; on other platforms override the `DefaultConnection` connection string) and S3Mock on `localhost:9090` for table images, e.g. `docker compose up -d s3mock`.
+Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). `appsettings.Development.json` expects SQL Server LocalDB (Windows; on other platforms override the `DefaultConnection` connection string) and S3Mock on `localhost:9090` for table images, e.g. `docker compose up -d s3mock`.
 
     dotnet tool install --global dotnet-ef        # once
     dotnet ef database update --project src/Lounge.Web

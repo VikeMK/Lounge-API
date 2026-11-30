@@ -1,37 +1,36 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace Lounge.Web.Migrations
+namespace Lounge.Web.Migrations;
+
+/// <inheritdoc />
+public partial class IndexRegistryId : Migration
 {
     /// <inheritdoc />
-    public partial class IndexRegistryId : Migration
+    protected override void Up(MigrationBuilder migrationBuilder)
     {
-        /// <inheritdoc />
-        protected override void Up(MigrationBuilder migrationBuilder)
-        {
-            migrationBuilder.DropIndex(
-                name: "IX_Players_MKCId",
-                table: "Players");
+        migrationBuilder.DropIndex(
+            name: "IX_Players_MKCId",
+            table: "Players");
 
-            migrationBuilder.CreateIndex(
-                name: "IX_Players_RegistryId",
-                table: "Players",
-                column: "RegistryId");
-        }
+        migrationBuilder.CreateIndex(
+            name: "IX_Players_RegistryId",
+            table: "Players",
+            column: "RegistryId");
+    }
 
-        /// <inheritdoc />
-        protected override void Down(MigrationBuilder migrationBuilder)
-        {
-            migrationBuilder.DropIndex(
-                name: "IX_Players_RegistryId",
-                table: "Players");
+    /// <inheritdoc />
+    protected override void Down(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.DropIndex(
+            name: "IX_Players_RegistryId",
+            table: "Players");
 
-            migrationBuilder.CreateIndex(
-                name: "IX_Players_MKCId",
-                table: "Players",
-                column: "MKCId",
-                unique: true);
-        }
+        migrationBuilder.CreateIndex(
+            name: "IX_Players_MKCId",
+            table: "Players",
+            column: "MKCId",
+            unique: true);
     }
 }
