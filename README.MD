@@ -69,7 +69,7 @@ Everything is set in `.env` (git-ignored; `.env.example` is the template):
 | `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_PURGE_TOKEN` | Purges re-uploaded table images from Cloudflare's cache. Unset locally (purging is skipped); required in production. |
 | `COMPOSE_FILE` | Production only: `compose.yaml:compose.prod.yaml` |
 | `MSSQL_PID` | Production only: SQL Server edition (default `Express`, max 10 GB per database) |
-| `BACKUP_R2_BUCKET`, `BACKUP_RETENTION` | Production only: R2 bucket for database backups, and how long to keep them (default `30d`) |
+| `BACKUP_R2_BUCKET`, `BACKUP_RETENTION` | Bucket for database backups (default `lounge-db-backups`, in S3Mock locally), and how long to keep them (default `30d`) |
 
 ### How table images work
 Table images are drawn by an external service (`gb.hlorenzi.com`) and stored in an S3-compatible bucket: Cloudflare R2 in production, S3Mock locally. The app never downloads images from the bucket, so scraping images doesn't load the server.
@@ -124,14 +124,16 @@ Then open `https://lounge.example.com`. To check images: `curl -sI "https://imag
 
     0 */6 * * * /home/<user>/Lounge-API/deploy/backup-db.sh >> /home/<user>/lounge-backup.log 2>&1
 
-To restore (replaces the current database):
+To restore, use [`deploy/restore-db.sh`](deploy/restore-db.sh). It **replaces the current database** and asks for confirmation first:
 
-    docker compose run --rm backup-upload copy r2:lounge-db-backups/lounge/Lounge_<timestamp>.bak.gz /backups/
-    docker compose run --rm --entrypoint gunzip backup-upload /backups/Lounge_<timestamp>.bak.gz
-    docker compose stop web
-    docker compose exec db /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P '<SA_PASSWORD>' -C \
-      -Q "RESTORE DATABASE [Lounge] FROM DISK = N'/var/opt/mssql/backup/Lounge_<timestamp>.bak' WITH REPLACE"
-    docker compose start web
+    deploy/restore-db.sh                                  # list backups in the bucket
+    deploy/restore-db.sh latest                           # restore the newest
+    deploy/restore-db.sh Lounge_20261129-060000.bak.gz    # restore a specific one
+    deploy/restore-db.sh ~/Downloads/Lounge_<...>.bak.gz  # restore a local .bak or .bak.gz file
+
+It downloads (or copies) and unzips the backup, verifies it (`RESTORE VERIFYONLY`) while the site is still up, stops `web`, restores, then runs `docker compose up -d` so `migrate` applies any newer migrations and `web` reloads its cache. Run `deploy/backup-db.sh` first if you might want the current data back.
+
+**Locally**, both scripts use a `lounge-db-backups` bucket in S3Mock instead of R2, with no setup (just no cron). To test a real production backup, download it from the R2 dashboard and restore it by path: `deploy/restore-db.sh ~/Downloads/Lounge_<timestamp>.bak.gz`.
 
 ### Updating
     git pull && docker compose up -d --build

@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Production database backup: full SQL Server backup -> gzip -> upload to Cloudflare R2 -> prune old backups.
+# Database backup: full SQL Server backup -> gzip -> upload to the backups bucket (R2; s3mock locally) -> prune old backups.
 #
 # Run on the server from cron, e.g. every 6 hours:
 #   0 */6 * * * /path/to/Lounge-API/deploy/backup-db.sh >> /path/to/lounge-backup.log 2>&1
 #
-# Needs in .env: COMPOSE_FILE including compose.prod.yaml, R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
-# (the token must be allowed on the backups bucket too), BACKUP_R2_BUCKET (optional: BACKUP_RETENTION, default 30d).
+# Production needs R2 credentials allowed on the backups bucket in .env: R2_ENDPOINT, R2_ACCESS_KEY_ID,
+# R2_SECRET_ACCESS_KEY. Optional: BACKUP_R2_BUCKET (default lounge-db-backups),
+# BACKUP_RETENTION (default 30d). Locally it uses the s3mock bucket instead (see backup-upload in compose.yaml).
+# Restore with deploy/restore-db.sh.
 set -euo pipefail
 
 # Run from the repo root so docker compose finds compose.yaml and .env
