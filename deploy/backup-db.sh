@@ -25,13 +25,23 @@ docker compose exec -T -u root db chown mssql /var/opt/mssql/backup
 docker compose exec -T db sh -c "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"\$MSSQL_SA_PASSWORD\" -C -b \
   -Q \"BACKUP DATABASE [Lounge] TO DISK = N'/var/opt/mssql/backup/$FILE' WITH CHECKSUM, INIT\""
 
+# Upload progress only when run by hand in a terminal; under cron it would just fill the log.
+# (A stats line every 5s rather than rclone's --progress, which needs a TTY that `run -T` doesn't give.)
+PROGRESS_FLAGS=""
+if [ -t 1 ]; then
+  PROGRESS_FLAGS="--stats 5s --stats-one-line --stats-log-level NOTICE"
+fi
+
 # 3. Compress, upload, delete the local copy, then delete remote backups older than the retention period.
-docker compose run --rm -T -e FILE="$FILE" --entrypoint sh backup-upload -c '
+docker compose run --rm -T -e FILE="$FILE" -e PROGRESS_FLAGS="$PROGRESS_FLAGS" --entrypoint sh backup-upload -c '
   set -e
   : "${BACKUP_R2_BUCKET:?BACKUP_R2_BUCKET is not set in .env}"
+  echo "compressing $FILE ($(du -h "/backups/$FILE" | cut -f1))..."
   gzip "/backups/$FILE"
-  rclone copy "/backups/$FILE.gz" "r2:$BACKUP_R2_BUCKET/lounge/"
+  echo "uploading $FILE.gz ($(du -h "/backups/$FILE.gz" | cut -f1))..."
+  rclone copy $PROGRESS_FLAGS "/backups/$FILE.gz" "r2:$BACKUP_R2_BUCKET/lounge/"
   rm "/backups/$FILE.gz"
+  echo "removing backups older than $BACKUP_RETENTION..."
   rclone delete --min-age "$BACKUP_RETENTION" "r2:$BACKUP_R2_BUCKET/lounge/"
 '
 
