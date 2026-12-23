@@ -92,6 +92,7 @@ const staticConfig = {
     MT: "Malta",
     MX: "Mexico",
     MC: "Monaco",
+    MS: "Montserrat",
     MA: "Morocco",
     NP: "Nepal",
     NL: "Netherlands",
@@ -134,6 +135,7 @@ const staticConfig = {
     XX: "Unknown",
     UY: "Uruguay",
     VE: "Venezuela",
+    VN: "Vietnam",
   },
 };
 
